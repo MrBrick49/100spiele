@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Quiz Game ✨</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #121212;
+        color: #eee;
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+      .container {
+        text-align: center;
+        max-width: 90%;
+        width: 500px;
+        padding: 20px;
+        background: #1e1e1e;
+        border-radius: 10px;
+        box-shadow: 0 0 15px rgba(0, 0, 0, 0.8);
+        animation: fadeIn 0.5s ease;
+      }
+      h1 {
+        color: #f9a825;
+        margin-bottom: 10px;
+      }
+      button {
+        background: #222;
+        color: #eee;
+        border: none;
+        padding: 10px 20px;
+        margin: 5px;
+        cursor: pointer;
+        border-radius: 5px;
+        transition: all 0.3s;
+        font-size: 1em;
+      }
+      button:hover,
+      .kachel:hover {
+        background: #333;
+        transform: scale(1.05);
+      }
+      .kachel {
+        display: inline-block;
+        width: 45%;
+        height: 80px;
+        margin: 10px 2%;
+        background: #222;
+        border-radius: 8px;
+        line-height: 80px;
+        font-size: 1.1em;
+        cursor: pointer;
+        transition: transform 0.3s, background 0.3s, box-shadow 0.3s;
+        box-shadow: 0 0 5px #000;
+      }
+      .kachel.selected {
+        background: #444;
+        box-shadow: 0 0 10px #f9a825;
+      }
+      .hidden {
+        display: none;
+      }
+      #timer {
+        margin: 10px;
+        font-size: 1.3em;
+        color: #f9a825;
+      }
+      .answers button {
+        display: block;
+        width: 100%;
+        margin: 8px 0;
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="start" class="container">
+      <h1>🌍 Wähle eine Kategorie</h1>
+      <div id="categories">
+        <div class="kachel" onclick="selectCategory(this, 'Geografie')">
+          Geografie
+        </div>
+        <div class="kachel" onclick="selectCategory(this, 'Essen')">Essen</div>
+        <div class="kachel" onclick="selectCategory(this, 'Sport')">Sport</div>
+      </div>
+
+      <h2>⏳ Zeit einstellen:</h2>
+      <select id="timeSelect">
+        <option value="30">30 Sekunden</option>
+        <option value="60" selected>60 Sekunden</option>
+        <option value="120">120 Sekunden</option>
+      </select>
+
+      <h2>📝 Anzahl der Fragen:</h2>
+      <select id="questionCount">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+        <option value="6">6</option>
+        <option value="7">7</option>
+        <option value="8">8</option>
+        <option value="9">9</option>
+        <option value="10" selected>10</option>
+      </select>
+
+      <br /><br />
+      <button onclick="startQuiz()">Start</button>
+      <div id="feedback" style="color: red; margin-top: 10px"></div>
+    </div>
+
+    <div id="quiz" class="container hidden">
+      <div id="timer">Zeit: 60</div>
+      <div id="question"></div>
+      <div id="answers" class="answers"></div>
+    </div>
+
+    <div id="result" class="container hidden">
+      <h1 id="resultText"></h1>
+      <p id="scoreText"></p>
+      <button onclick="location.reload()">🔁 Neu starten</button>
+    </div>
+
+    <script>
+      // Fragen-Daten
+      const quizData = {
+        Geografie: [
+          {
+            q: "Welcher Kontinent liegt als einziger auf allen vier Erdhalbkugeln?",
+            a: ["Afrika", "Asien", "Europa", "Australien"],
+            correct: 0,
+          },
+          {
+            q: "Welcher Fluss durchfließt den Grand Canyon?",
+            a: ["Colorado River", "Mississippi", "Amazonas", "Nil"],
+            correct: 0,
+          },
+          {
+            q: "Wo befinden sich die Angel Falls, der größte Wasserfall der Welt?",
+            a: ["Venezuela", "Brasilien", "Kanada", "Norwegen"],
+            correct: 0,
+          },
+          {
+            q: "Wie heißt die Hauptstadt des Bundesstaates New York?",
+            a: ["Albany", "New York City", "Buffalo", "Syracuse"],
+            correct: 0,
+          },
+          {
+            q: "Auf welchem Kontinent befindet sich die größte Wüste der Welt?",
+            a: ["Antarktis", "Afrika", "Asien", "Australien"],
+            correct: 0,
+          },
+          {
+            q: "Wie heißt die Hauptstadt von Irland?",
+            a: ["Dublin", "Cork", "Belfast", "Galway"],
+            correct: 0,
+          },
+          {
+            q: "Welcher Bundesstaat der USA ist flächenmäßig der kleinste?",
+            a: ["Rhode Island", "Delaware", "Hawaii", "Connecticut"],
+            correct: 0,
+          },
+          {
+            q: "Was ist die größte Baumart?",
+            a: ["Mammutbaum", "Eiche", "Ahorn", "Baobab"],
+            correct: 0,
+          },
+          {
+            q: "Richtig oder falsch? Holland ist eine Region der Niederlande",
+            a: ["Richtig", "Falsch"],
+            correct: 0,
+          },
+          {
+            q: "Wie heißen die 5 Großen Seen?",
+            a: [
+              "Oberer See, Michigansee, Huronsee, Eriesee und Ontariosee",
+              "Baikalsee, Tanganjikasee, Viktoriasee, Aralsee, Kaspisches Meer",
+              "Genfersee, Bodensee, Comer See, Gardasee, Zürichsee",
+              "Ladogasee, Onegasee, Ilmensee, Peipussee, Weißer See",
+            ],
+            correct: 0,
+          },
+          {
+            q: "Durch wie viele europäische Hauptstädte fließt die Donau?",
+            a: ["4", "3", "5", "6"],
+            correct: 0,
+          },
+          {
+            q: "Ergänze die Lücken: Die Hauptstadt Bulgariens ist _ofi_",
+            a: ["Sofia", "Skopje", "Sarajevo", "Belgrad"],
+            correct: 0,
+          },
+          {
+            q: "Wie heißt die Hauptstadt von Kanada?",
+            a: ["Ottawa", "Toronto", "Montreal", "Vancouver"],
+            correct: 0,
+          },
+          {
+            q: "In welcher Hauptstadt steht die Statue der kleinen Meerjungfrau?",
+            a: ["Kopenhagen", "Stockholm", "Oslo", "Helsinki"],
+            correct: 0,
+          },
+          {
+            q: "In welchem Kontinent befindet sich die Stadt Baku?",
+            a: ["Asien", "Europa", "Afrika", "Südamerika"],
+            correct: 0,
+          },
+          {
+            q: "Welche Flagge hat als einzige keine vier Seiten?",
+            a: ["Nepal", "Bhutan", "Sri Lanka", "Seychellen"],
+            correct: 0,
+          },
+          {
+            q: "Wie viele Sterne hat die chinesische Flagge?",
+            a: ["5", "4", "6", "7"],
+            correct: 0,
+          },
+          {
+            q: "Wie viele Farben hat die südafrikanische Flagge?",
+            a: ["6", "5", "7", "4"],
+            correct: 0,
+          },
+          {
+            q: "Welche Farben hat die Flagge der Vereinten Nationen?",
+            a: [
+              "Blau und weiß",
+              "Rot und weiß",
+              "Blau und gelb",
+              "Grün und weiß",
+            ],
+            correct: 0,
+          },
+          {
+            q: "Welches Land hat ein Schiffswrack in seiner Flagge?",
+            a: ["Bermuda", "Barbados", "Bahamas", "Belize"],
+            correct: 0,
+          },
+        ],
+        Essen: [
+          {
+            q: "Wie viel Gordon's Gin ist in einem Vesper (James Bond) Martini?",
+            a: ["3", "1", "2", "4"],
+            correct: 0,
+          },
+          {
+            q: "Cacio e Pepe ist ein Grundnahrungsmittel in der Küche welcher italienischen Stadt?",
+            a: ["Rom", "Mailand", "Neapel", "Florenz"],
+            correct: 0,
+          },
+          {
+            q: "Woher stammt Sushi?",
+            a: ["China", "Japan", "Thailand", "Korea"],
+            correct: 0,
+          },
+          {
+            q: "Was ist ein Beaujolais?",
+            a: [
+              "Eine Rotweinsorte",
+              "Ein Käse",
+              "Ein Brot",
+              "Ein Fischgericht",
+            ],
+            correct: 0,
+          },
+          {
+            q: "Welche der folgenden Saucen ist traditionell NICHT vegan – Hoisin, Worcestershire, Senf, Wasabi?",
+            a: ["Worcestershire", "Hoisin", "Senf", "Wasabi"],
+            correct: 0,
+          },
+          {
+            q: "Welches ist das meistverkaufte Stout-Bier der Welt?",
+            a: ["Guinness", "Murphy's", "Beamish", "Kilkenny"],
+            correct: 0,
+          },
+          {
+            q: "In welchem Land wird am meisten Kaffee getrunken?",
+            a: ["Finnland", "Brasilien", "Italien", "USA"],
+            correct: 0,
+          },
+          {
+            q: "Aus welchem Fleisch wird Shepherd's Pie hergestellt?",
+            a: ["Lamm", "Rind", "Schwein", "Huhn"],
+            correct: 0,
+          },
+          {
+            q: "Worin besteht der Unterschied zwischen Brandy und Cognac?",
+            a: [
+              "Cognac muss aus der Region Cognac in Frankreich kommen.",
+              "Brandy ist immer süßer.",
+              "Cognac wird nur aus Äpfeln gemacht.",
+              "Brandy wird nur in Spanien produziert.",
+            ],
+            correct: 0,
+          },
+          {
+            q: "Pink Lady und Granny Smith sind Sorten von welchem Obst?",
+            a: ["Äpfel", "Birnen", "Pflaumen", "Kirschen"],
+            correct: 0,
+          },
+        ],
+        Sport: [
+          {
+            q: "Was bedeutet FIFA auf Englisch?",
+            a: [
+              "International Federation of Association Football",
+              "Football International Federation Association",
+              "Federation of International Football Association",
+              "Football International Association Federation",
+            ],
+            correct: 0,
+          },
+          {
+            q: "Wer war 2021 der bestbezahlte Sportler der Welt?",
+            a: [
+              "Conor McGregor",
+              "Lionel Messi",
+              "Cristiano Ronaldo",
+              "LeBron James",
+            ],
+            correct: 0,
+          },
+          {
+            q: "In welcher Stadt befindet sich die Hall of Fame der NFL?",
+            a: ["Canton, Ohio", "New York City", "Chicago", "Los Angeles"],
+            correct: 0,
+          },
+          {
+            q: "Simone Biles ist berühmt für ihr Können in welcher Sportart?",
+            a: ["Turnen", "Schwimmen", "Leichtathletik", "Tennis"],
+            correct: 0,
+          },
+          {
+            q: "Wo endet jedes Jahr die Tour de France?",
+            a: [
+              "Auf der Avenue des Champs-Élysées in Paris",
+              "Vor dem Louvre",
+              "Am Eiffelturm",
+              "In Marseille",
+            ],
+            correct: 0,
+          },
+          {
+            q: "Was ist der Unterschied zwischen Skeleton und Rennrodeln?",
+            a: [
+              "Skeleton-Fahrer liegen auf dem Bauch",
+              "Skeleton-Fahrer fahren zu zweit",
+              "Skeleton-Fahrer sitzen",
+              "Skeleton wird nur im Sommer gefahren",
+            ],
+            correct: 0,
+          },
+          {
+            q: "Wie hieß der argentinische Fußballstar Maradona mit Vornamen?",
+            a: ["Diego", "Lionel", "Carlos", "Javier"],
+            correct: 0,
+          },
+          {
+            q: "Wie hoch ist ein normaler NBA-Korb?",
+            a: [
+              "10 Fuß / 3,02 Meter",
+              "8 Fuß / 2,44 Meter",
+              "12 Fuß / 3,66 Meter",
+              "11 Fuß / 3,35 Meter",
+            ],
+            correct: 0,
+          },
+          {
+            q: "Was ist der Nationalsport Japans?",
+            a: ["Sumo-Ringen", "Baseball", "Judo", "Fußball"],
+            correct: 0,
+          },
+          {
+            q: "Bei welcher Sportveranstaltung herrscht eine strenge, rein weiße Kleiderordnung?",
+            a: ["Wimbledon", "Tour de France", "Olympische Spiele", "US Open"],
+            correct: 0,
+          },
+        ],
+      };
+
+      let selectedCategory = null,
+        timeLeft = 60,
+        timerInterval,
+        currentQ = 0,
+        score = 0,
+        questions = [];
+
+      function selectCategory(el, cat) {
+        selectedCategory = cat;
+        document
+          .querySelectorAll(".kachel")
+          .forEach((k) => k.classList.remove("selected"));
+        el.classList.add("selected");
+        document.getElementById("feedback").textContent = "";
+      }
+
+      function startQuiz() {
+        if (!selectedCategory) {
+          document.getElementById("feedback").textContent =
+            "⚠ Bitte zuerst eine Kategorie wählen!";
+          return;
+        }
+        timeLeft = +document.getElementById("timeSelect").value;
+        const allQs = [...quizData[selectedCategory]];
+        const count = Math.min(
+          +document.getElementById("questionCount").value,
+          allQs.length
+        );
+        questions = shuffleArray(allQs).slice(0, count);
+        document.getElementById("start").classList.add("hidden");
+        document.getElementById("quiz").classList.remove("hidden");
+        document.getElementById("timer").textContent = `Zeit: ${timeLeft}`;
+        showQuestion();
+        timerInterval = setInterval(updateTimer, 1000);
+      }
+
+      function updateTimer() {
+        timeLeft--;
+        document.getElementById("timer").innerText = `Zeit: ${timeLeft}`;
+        if (timeLeft <= 0) {
+          endQuiz();
+        }
+      }
+
+      function shuffleArray(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function showQuestion() {
+        const q = questions[currentQ];
+        document.getElementById(
+          "question"
+        ).innerHTML = `<div style="animation:fadeIn 0.5s;">${q.q}</div>`;
+        const answers = document.getElementById("answers");
+        answers.innerHTML = "";
+        const shuffled = shuffleAnswers(q);
+        shuffled.newAnswers.forEach((a, i) => {
+          const btn = document.createElement("button");
+          btn.setAttribute("role", "button");
+          btn.innerText = a;
+          btn.onclick = () => checkAnswer(i, shuffled.newCorrect, btn, answers);
+          answers.appendChild(btn);
+        });
+      }
+
+      function shuffleAnswers(q) {
+        const ans = q.a.map((text, i) => ({ text, i }));
+        for (let i = ans.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [ans[i], ans[j]] = [ans[j], ans[i]];
+        }
+        return {
+          newAnswers: ans.map((a) => a.text),
+          newCorrect: ans.findIndex((a) => a.i === q.correct),
+        };
+      }
+
+      function checkAnswer(i, corr, btn, answersContainer) {
+        const buttons = answersContainer.querySelectorAll("button");
+        buttons.forEach((b) => (b.disabled = true));
+        if (i === corr) {
+          btn.style.background = "green";
+          score++;
+        } else {
+          btn.style.background = "red";
+          buttons[corr].style.background = "green";
+        }
+        setTimeout(() => {
+          currentQ++;
+          if (currentQ < questions.length && timeLeft > 0) {
+            showQuestion();
+          } else {
+            endQuiz();
+          }
+        }, 1500);
+      }
+
+      function endQuiz() {
+        clearInterval(timerInterval);
+        document.getElementById("quiz").classList.add("hidden");
+        document.getElementById("result").classList.remove("hidden");
+        const perc = score / questions.length;
+        let msg = "😕 Da geht noch was!";
+        if (perc >= 0.8) msg = "💯 Super gemacht!";
+        else if (perc >= 0.5) msg = "👌 Ganz okay!";
+        document.getElementById("resultText").innerText = msg;
+        document.getElementById(
+          "scoreText"
+        ).innerText = `Punkte: ${score}/${questions.length} • Verbleibende Zeit: ${timeLeft}s`;
+      }
+    </script>
+  </body>
+</html>

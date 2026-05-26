@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simon Remix — Leo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#6aa8ff">
+  <style>
+    :root{
+      --bg1:#0d1224; --bg2:#1a2038; --panel:rgba(255,255,255,.08); --stroke:rgba(255,255,255,.2);
+      --fg:#e8eeff; --muted:#b6c2e1; --accent:#7aa8ff; --ok:#40d98b; --warn:#ffcf66; --err:#ff7171;
+      --blur:14px; --radius:18px; --ring:0 0 0 3px rgba(122,168,255,.35);
+    }
+    [data-theme="day"]{
+      --bg1:#c7e3ff; --bg2:#f8fbff; --panel:rgba(255,255,255,.45); --stroke:rgba(0,0,0,.07);
+      --fg:#0d1224; --muted:#42506e; --accent:#3b7cff; --ok:#0c915a; --warn:#b56a00; --err:#c24747;
+    }
+    html,body{height:100%}
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      color:var(--fg);
+      background: radial-gradient(1200px 800px at 80% -10%, var(--bg1) 10%, transparent 60%),
+                  radial-gradient(1000px 650px at 10% 110%, var(--bg1) 10%, transparent 60%),
+                  linear-gradient(180deg, var(--bg2), var(--bg1) 60%, var(--bg2));
+      overflow:hidden;
+    }
+
+    /* Parallax */
+    .parallax{ position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+    .layer{ position:absolute; inset:0; opacity:.45; filter:blur(0.6px);
+      background:
+        radial-gradient(12px 12px at 10% 30%, rgba(255,255,255,.06) 0 60%, transparent 61%),
+        radial-gradient(10px 10px at 80% 60%, rgba(255,255,255,.06) 0 60%, transparent 61%),
+        radial-gradient(8px 8px at 30% 80%, rgba(255,255,255,.06) 0 60%, transparent 61%);
+      animation: drift 60s linear infinite; }
+    .layer.two{opacity:.25; filter:blur(1.2px); animation-duration: 90s;}
+    .layer.three{opacity:.18; filter:blur(2px); animation-duration: 140s;}
+    @keyframes drift{ from{transform: translateX(0)} to{transform: translateX(-800px)} }
+
+    /* Stage */
+    #wrap{ position:relative; width:100vw; height:100vh; display:grid; place-items:center; z-index:1; }
+    canvas{ width:min(100vw, 100vh*0.56*1.2); height:min(100vh, 100vw/0.56/1.2); max-width:92vw; max-height:92vh; border-radius:20px; box-shadow: 0 20px 60px rgba(0,0,0,.35); background: transparent;}
+    @media (max-aspect-ratio: 3/4){ canvas{ width: 94vw; height: 72vh;} }
+
+    /* Glass UI */
+    .panel{ position:absolute; left:50%; transform:translateX(-50%);
+      background:var(--panel); border:1px solid var(--stroke); backdrop-filter: blur(var(--blur));
+      border-radius: var(--radius); padding:18px 20px; box-shadow: 0 12px 40px rgba(0,0,0,.25); z-index:5; }
+    .panel h1{margin:0 0 6px; font-weight:800; letter-spacing:.3px;}
+    .muted{color:var(--muted); font-size:.95rem}
+    .row{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+    .col{display:flex; flex-direction:column; gap:10px}
+    .center{text-align:center}
+
+    /* Topbar */
+    .topbar{ position:absolute; top:18px; left:50%; transform:translateX(-50%);
+      display:flex; gap:10px; align-items:center; z-index:3;
+      background:var(--panel); border:1px solid var(--stroke); backdrop-filter: blur(var(--blur));
+      border-radius: 999px; padding:8px 12px; }
+    .chip{ padding:6px 10px; border-radius:999px; font-weight:700; background:rgba(255,255,255,.08); border:1px solid var(--stroke); }
+    .iconbtn{ width:38px; height:38px; border-radius:12px; display:grid; place-items:center; cursor:pointer;
+      background:rgba(255,255,255,.08); border:1px solid var(--stroke);
+      transition:.2s transform, .2s opacity, .2s background; }
+    .iconbtn:hover{transform:translateY(-1px)} .iconbtn:active{transform:translateY(0)}
+
+    .btn{ appearance:none; border:none; padding:12px 16px; font-weight:700; color:var(--fg);
+      background:linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #000 30%));
+      border-radius:14px; cursor:pointer; transition:.2s transform, .2s filter, .2s opacity;
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 35%, transparent); }
+    .btn:hover{transform: translateY(-1px)} .btn:active{transform: translateY(0)}
+    .btn.ghost{ background: transparent; border:1px solid var(--stroke); box-shadow:none; font-weight:600; }
+    .switch{display:inline-flex; align-items:center; gap:10px; cursor:pointer; user-select:none}
+    .switch input{appearance:none; width:46px; height:28px; border-radius:999px; background:rgba(255,255,255,.18); border:1px solid var(--stroke); position:relative; outline:none; transition:.2s}
+    .switch input::after{content:""; position:absolute; width:22px; height:22px; background:#fff; border-radius:50%; top:50%; left:3px; transform:translateY(-50%); transition:.2s}
+    .switch input:checked{background: color-mix(in srgb, var(--accent) 35%, rgba(255,255,255,.25))}
+    .switch input:checked::after{left:21px}
+
+    .hidden{display:none !important}
+
+    /* Screens */
+    #home{ top: 50%; transform: translate(-50%, -50%); }
+    #home .title{font-size: clamp(28px, 4.8vw, 46px); line-height:1.05}
+    #home .subtitle{margin-bottom:14px}
+    #home .row{justify-content:center; margin-top:10px}
+    #home .col{gap:12px}
+
+    #gameover, #how{ top:50%; transform:translate(-50%, -50%); text-align:center; min-width:min(92vw, 520px) }
+
+    /* Tips bubble */
+    .tip{ position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+      background:var(--panel); border:1px solid var(--stroke); backdrop-filter: blur(var(--blur));
+      border-radius: 999px; padding:10px 14px; font-weight:600; color:var(--muted); z-index:2; }
+
+    /* Accessibility */
+    .btn:focus-visible, .iconbtn:focus-visible, input:focus-visible, select:focus-visible{ outline:none; box-shadow: var(--ring); }
+    a{color:inherit}
+    small.kbd{padding:2px 6px; border-radius:6px; border:1px solid var(--stroke); background:rgba(255,255,255,.08); font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace}
+  </style>
+</head>
+<body data-theme="night">
+  <!-- Parallax -->
+  <div class="parallax">
+    <div class="layer one"></div>
+    <div class="layer two"></div>
+    <div class="layer three"></div>
+  </div>
+
+  <div id="wrap">
+    <canvas id="stage" aria-label="Simon Remix Bühne" role="img"></canvas>
+
+    <!-- Topbar -->
+    <div class="topbar hidden" id="topbar" aria-live="polite">
+      <div class="chip">Score: <span id="score">0</span></div>
+      <div class="chip">Best: <span id="best">0</span></div>
+      <button class="iconbtn" id="btnSettings" title="Einstellungen">⚙️</button>
+    </div>
+
+    <!-- Startscreen / Settings -->
+    <div class="panel center" id="home" aria-labelledby="title">
+      <h1 class="title" id="title">Simon Remix</h1>
+      <div class="subtitle muted">Merke dir die Sequenz und wiederhole sie. Jeder Zug macht die Kette länger!</div>
+
+      <div class="row" style="justify-content:center;margin:14px 0 4px">
+        <button class="btn" id="btnPlay">▶️ Spielen</button>
+        <button class="btn ghost" id="btnHow">ℹ️ Anleitung</button>
+      </div>
+
+      <div class="row" style="justify-content:center">
+        <label class="switch" title="Sounds">
+          <span>🔊 Sound</span>
+          <input type="checkbox" id="toggleSound" checked>
+        </label>
+        <label class="switch" title="Tag-/Nacht-Design">
+          <span>🌓 Theme</span>
+          <input type="checkbox" id="toggleTheme">
+        </label>
+      </div>
+
+      <div class="col" style="margin-top:12px">
+        <div class="row" style="justify-content:center; gap:14px; align-items:center">
+          <span class="muted">Schwierigkeit</span>
+          <select id="difficulty" class="btn ghost" style="padding:10px 12px">
+            <option value="easy">Leicht</option>
+            <option value="normal" selected>Normal</option>
+            <option value="hard">Schwer</option>
+            <option value="extreme">Extrem</option>
+          </select>
+          <label class="switch" title="Remix-Mode (zufällige Töne/Farben)"><span>🎚️ Remix</span><input type="checkbox" id="toggleRemix"></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over -->
+    <div class="panel hidden" id="gameover">
+      <h2>Ende</h2>
+      <p class="muted">Score: <b id="finalScore">0</b> · Best: <b id="finalBest">0</b></p>
+      <div class="row" style="justify-content:center;margin-top:10px">
+        <button class="btn" id="btnAgain">Nochmal</button>
+        <button class="btn ghost" id="btnShare">Teilen</button>
+        <button class="btn ghost" id="btnHome">Home</button>
+      </div>
+    </div>
+
+    <!-- Anleitung Panel -->
+    <div class="panel hidden" id="how" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+      <h2 id="howTitle">Anleitung</h2>
+      <div class="muted" style="text-align:left">
+        <ul style="margin:10px 0 0 18px; line-height:1.6">
+          <li>Schau zu, wie die Pads nacheinander aufleuchten.</li>
+          <li>Tippe dann die <b>gleiche Reihenfolge</b>.</li>
+          <li>Jede Runde kommt <b>ein Pad</b> dazu. Fehler = Ende.</li>
+          <li>Tasten: <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span><span class="kbd">4</span> für Pads, <span class="kbd">R</span> = Sequenz wiederholen.</li>
+        </ul>
+        <hr style="border:none;border-top:1px solid var(--stroke); margin:12px 0">
+        <b>Schwierigkeitsgrade</b>
+        <div style="margin-top:6px">
+          <div>• <b>Leicht</b> – langsame Wiedergabe, lange Pausen.</div>
+          <div>• <b>Normal</b> – Standardtempo.</div>
+          <div>• <b>Schwer</b> – schnellere Wiedergabe & kurze Pausen.</div>
+          <div>• <b>Extrem</b> – sehr schnell, kaum Pausen.</div>
+        </div>
+      </div>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button class="btn" id="btnStartFromHow">Spielen</button>
+        <button class="btn ghost" id="btnCloseHow">Schließen</button>
+      </div>
+    </div>
+
+    <div class="tip" id="tip">Folge der Sequenz · <span class="kbd">R</span> = wiederholen</div>
+  </div>
+
+  <script>
+    (()=>{"use strict";
+      const $ = s=>document.querySelector(s);
+      const stage = $("#stage"), ctx = stage.getContext("2d");
+      const ui = {
+        topbar: $("#topbar"), score: $("#score"), best: $("#best"),
+        home: $("#home"), how: $("#how"), over: $("#gameover"),
+        btnPlay: $("#btnPlay"), btnHow: $("#btnHow"), btnCloseHow: $("#btnCloseHow"), btnStartFromHow: $("#btnStartFromHow"),
+        btnSettings: $("#btnSettings"),
+        btnAgain: $("#btnAgain"), btnShare: $("#btnShare"), btnHome: $("#btnHome"),
+        toggleSound: $("#toggleSound"), toggleTheme: $("#toggleTheme"), toggleRemix: $("#toggleRemix"), difficulty: $("#difficulty"),
+        tip: $("#tip"), finalScore: $("#finalScore"), finalBest: $("#finalBest"),
+      };
+
+      // Storage & Settings
+      const store = { get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch{ return d;}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}} };
+      let settings = store.get('simon_settings', { sound:true, theme:'night', difficulty:'normal', remix:false });
+      ui.toggleSound.checked = !!settings.sound;
+      document.body.setAttribute('data-theme', settings.theme==='day'?'day':'night');
+      ui.toggleTheme.checked = settings.theme==='day';
+      ui.toggleRemix.checked = !!settings.remix;
+      ui.difficulty.value = settings.difficulty || 'normal';
+
+      function persist(){ store.set('simon_settings', settings); }
+
+      // DPR & resize
+      let DPR = Math.min(Math.max(window.devicePixelRatio||1,1), 2);
+      function resize(){ DPR=Math.min(Math.max(window.devicePixelRatio||1,1),2); const r=stage.getBoundingClientRect(); stage.width=Math.floor(r.width*DPR); stage.height=Math.floor(r.height*DPR); }
+      resize(); addEventListener('resize', resize);
+
+      // Audio
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const audio = { ctx:null, enabled:!!settings.sound };
+      function ensureAudio(){ if(!audio.ctx){ try{ audio.ctx=new AudioCtx(); }catch{} } }
+      const TONES = [329.63, 261.63, 220.00, 164.81];
+      function tone(i){ if(settings.remix){ return 140 + Math.random()*760; } return TONES[i%TONES.length]; }
+      function beep(freq, dur=.35){ if(!audio.enabled || !audio.ctx) return; const t0=audio.ctx.currentTime; const o=audio.ctx.createOscillator(); const g=audio.ctx.createGain(); o.type='sine'; o.frequency.value=freq; g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(.18,t0+.02); g.gain.exponentialRampToValueAtTime(.0001,t0+dur); o.connect(g).connect(audio.ctx.destination); o.start(); o.stop(t0+dur+.02); }
+      function buzz(){ if(!audio.enabled || !audio.ctx) return; const t0=audio.ctx.currentTime; const o=audio.ctx.createOscillator(); const g=audio.ctx.createGain(); o.type='sawtooth'; o.frequency.value=110; g.gain.setValueAtTime(.2,t0); g.gain.exponentialRampToValueAtTime(.0001,t0+.4); o.connect(g).connect(audio.ctx.destination); o.start(); o.stop(t0+.5); }
+
+      // Game State
+      const State = { MENU:0, SHOW:1, INPUT:2, OVER:3 };
+      let state=State.MENU, seq=[], step=0, score=0, best=store.get('simon_best',0), busy=false;
+      ui.best.textContent=String(best);
+
+      const SPEED={
+        easy:    { flash:.6, gap:.26 },
+        normal:  { flash:.45, gap:.2 },
+        hard:    { flash:.33, gap:.16 },
+        extreme: { flash:.26, gap:.13 },
+      };
+      function P(){ return SPEED[settings.difficulty] || SPEED.normal; }
+
+      // Board geometry
+      const pads=[
+        { i:0, hue:200 }, // top-left
+        { i:1, hue:120 }, // top-right
+        { i:2, hue:45  }, // bottom-left
+        { i:3, hue:340 }, // bottom-right
+      ];
+      const lit=[0,0,0,0];
+      function padRect(idx){
+        const w=stage.width, h=stage.height; const s=Math.min(w,h)*0.8; const cx=w/2, cy=h/2; const pad=s*0.44; const gap=s*0.04; const r=24*DPR;
+        const x = cx - s/2 + (idx%2)*(pad+gap);
+        const y = cy - s/2 + (idx>1? (pad+gap):0);
+        return { x, y, w:pad, h:pad, r };
+      }
+      function inRect(x,y,rect){ return x>=rect.x && y>=rect.y && x<=rect.x+rect.w && y<=rect.y+rect.h; }
+
+      // Drawing
+      function drawBg(){
+        const w=stage.width, h=stage.height;
+        const g=ctx.createLinearGradient(0,0,0,h);
+        if(document.body.getAttribute('data-theme')!=='day'){ g.addColorStop(0,'#0d1224'); g.addColorStop(1,'#1a2038'); }
+        else { g.addColorStop(0,'#bfe0ff'); g.addColorStop(1,'#f2f8ff'); }
+        ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+      }
+      function roundRect(x,y,w,h,r){
+        const rr=Math.min(r,w/2,h/2); ctx.beginPath(); ctx.moveTo(x+rr,y); ctx.arcTo(x+w,y,x+w,y+h,rr); ctx.arcTo(x+w,y+h,x,y+h,rr); ctx.arcTo(x,y+h,x,y,rr); ctx.arcTo(x,y,x+w,y,rr); ctx.closePath();
+      }
+      function drawPads(){
+        for(const p of pads){ const rect=padRect(p.i); ctx.save(); const L=lit[p.i];
+          const baseL = document.body.getAttribute('data-theme')==='day' ? 50 : 65;
+          const l = L? baseL+15 : baseL; const a = L? 1 : .9; const col=`hsl(${settings.remix? (p.hue + (L? 40:0))%360 : p.hue}, 80%, ${l}%)`;
+          ctx.shadowColor=col; ctx.shadowBlur=L? 28*DPR: 10*DPR; ctx.fillStyle=col; ctx.globalAlpha=a;
+          roundRect(rect.x,rect.y,rect.w,rect.h,rect.r); ctx.fill();
+          ctx.globalAlpha=1; ctx.lineWidth=2*DPR; ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Loop
+      let last=performance.now();
+      function loop(now){ const dt=Math.min(.033,(now-last)/1000); last=now; ctx.clearRect(0,0,stage.width,stage.height); drawBg(); drawPads(); requestAnimationFrame(loop); }
+      requestAnimationFrame(loop);
+
+      // Flow helpers
+      function show(el){ el.classList.remove('hidden'); }
+      function hide(el){ el.classList.add('hidden'); }
+      function refreshSettingsBtn(){ if(ui.btnSettings){ ui.btnSettings.classList.toggle('hidden', state===State.SHOW || state===State.INPUT); } }
+      function setScore(v){ score=v; ui.score.textContent=String(score); }
+
+      function goMenu(){ state=State.MENU; setScore(0); hide(ui.over); hide(ui.how); show(ui.home); ui.topbar.classList.add('hidden'); refreshSettingsBtn(); }
+      function start(){ state=State.SHOW; setScore(0); seq.length=0; step=0; hide(ui.home); hide(ui.how); hide(ui.over); ui.topbar.classList.remove('hidden'); refreshSettingsBtn(); addStep(); playSeq(); }
+      function gameOver(){ state=State.OVER; if(score>best){ best=score; store.set('simon_best',best); } ui.finalScore.textContent=String(score); ui.finalBest.textContent=String(best); show(ui.over); refreshSettingsBtn(); }
+
+      function addStep(){ let n=(Math.random()*pads.length)|0; if(seq.length && n===seq[seq.length-1]) n=(n+1)%pads.length; seq.push(n); }
+
+      function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+      async function flashPad(i, dur){ lit[i]=1; beep(tone(i), dur*0.9); await sleep(dur*1000); lit[i]=0; await sleep(P().gap*1000); }
+      async function playSeq(){ busy=true; state=State.SHOW; refreshSettingsBtn(); await sleep(400); for(let i=0;i<seq.length;i++){ await flashPad(seq[i], P().flash); } busy=false; state=State.INPUT; step=0; refreshSettingsBtn(); }
+
+      function pressPad(i){ if(state!==State.INPUT || busy) return; lit[i]=1; beep(tone(i), .18); setTimeout(()=>{ lit[i]=0; }, 140);
+        if(i===seq[step]){ step++; if(step===seq.length){ setScore(score+1); addStep(); playSeq(); }
+        }else{ // wrong
+          lit[0]=lit[1]=lit[2]=lit[3]=1; buzz(); setTimeout(()=>{ lit[0]=lit[1]=lit[2]=lit[3]=0; gameOver(); }, 350);
+        }
+      }
+
+      // Input
+      stage.addEventListener('pointerdown', e=>{ const r=stage.getBoundingClientRect(); const x=(e.clientX-r.left)*DPR, y=(e.clientY-r.top)*DPR; for(const p of pads){ if(inRect(x,y,padRect(p.i))){ pressPad(p.i); break; } } });
+      addEventListener('keydown', e=>{ if(e.repeat) return; if(e.code==='KeyR'){ if(state===State.INPUT && !busy){ playSeq(); } }
+        if(e.code==='Digit1') pressPad(0); if(e.code==='Digit2') pressPad(1); if(e.code==='Digit3') pressPad(2); if(e.code==='Digit4') pressPad(3);
+        if(e.code==='Escape'){ if(!ui.how.classList.contains('hidden')){ hide(ui.how); return; } if(!ui.home.classList.contains('hidden')){ hide(ui.home); return; } if(state===State.INPUT||state===State.SHOW){ /* optional pause */ } }
+      });
+
+      // Buttons
+      ui.btnPlay.addEventListener('click', start);
+      ui.btnHow.addEventListener('click', ()=> show(ui.how));
+      ui.btnCloseHow.addEventListener('click', ()=> hide(ui.how));
+      ui.btnStartFromHow.addEventListener('click', ()=>{ hide(ui.how); start(); });
+      ui.btnSettings.addEventListener('click', ()=>{ ui.home.style.top='50%'; show(ui.home); });
+      ui.btnAgain.addEventListener('click', ()=>{ hide(ui.over); start(); });
+      ui.btnShare.addEventListener('click', async ()=>{ const text=`Mein Simon Remix Score: ${score} (Best: ${best})`; try{ if(navigator.share){ await navigator.share({ text, title:'Simon Remix' }); } else { await navigator.clipboard.writeText(text); alert('Score kopiert!'); } }catch{} });
+      ui.btnHome.addEventListener('click', ()=>{ hide(ui.over); goMenu(); });
+
+      // Switches
+      ui.toggleSound.addEventListener('change', ()=>{ settings.sound=ui.toggleSound.checked; audio.enabled=settings.sound; if(audio.enabled) ensureAudio(); persist(); });
+      ui.toggleTheme.addEventListener('change', ()=>{ const day=ui.toggleTheme.checked; settings.theme=day?'day':'night'; document.body.setAttribute('data-theme', settings.theme); persist(); });
+      ui.toggleRemix.addEventListener('change', ()=>{ settings.remix=ui.toggleRemix.checked; persist(); });
+      ui.difficulty.addEventListener('change', ()=>{ settings.difficulty=ui.difficulty.value; persist(); });
+
+      // Start
+      ui.score.textContent='0'; ui.best.textContent=String(best); goMenu();
+      stage.setAttribute('tabindex','0');
+      addEventListener('pointerdown', ensureAudio, { once:true });
+
+      // Self-tests
+      function assertEl(el, name){ if(!el){ throw new Error('Missing element: '+name); } }
+      function selfTests(){ try{
+        ['topbar','score','best','home','how','over','btnPlay','btnHow','btnSettings','finalScore','finalBest'].forEach(k=>assertEl(ui[k],k));
+        // center hit should be outside any pad
+        const r=stage.getBoundingClientRect(); const cx=r.width/2*DPR, cy=r.height/2*DPR; let hit=false; for(const p of pads){ if(inRect(cx,cy,padRect(p.i))) hit=true; } if(hit) throw new Error('Center should not hit a pad');
+        console.log('%c[Simon Remix] Self-tests passed','color:#40d98b; font-weight:700');
+      }catch(err){ console.error('[Simon Remix] Self-test failed:', err); }}
+      setTimeout(selfTests,0);
+    })();
+  </script>
+</body>
+</html>

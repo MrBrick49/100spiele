@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mini Memory – Paare finden</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root {
+        --bg: #181b25;
+        --panel: #23253a;
+        --text: #e0e6ff;
+        --primary: #82eefd;
+        --accent: #fde68a;
+        --cardbg: #293149;
+      }
+      body {
+        background: var(--bg);
+        min-height: 100vh;
+        color: var(--text);
+        margin: 0;
+        padding: 0;
+        font-family: "Segoe UI", Arial, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      h1 {
+        margin: 36px 0 10px 0;
+        color: var(--primary);
+        text-shadow: 2px 2px 12px #7dd3fc22;
+        font-size: 2em;
+        letter-spacing: 1.5px;
+      }
+      .scoreboard {
+        background: var(--panel);
+        border-radius: 12px;
+        margin: 10px 0 24px 0;
+        padding: 10px 22px;
+        display: flex;
+        gap: 30px;
+        font-weight: 600;
+        box-shadow: 0 4px 20px #0cf2fb18;
+        font-size: 1.15em;
+      }
+      #memory-board {
+        display: grid;
+        gap: 14px;
+        justify-content: center;
+        margin-bottom: 20px;
+        user-select: none;
+      }
+      .card {
+        width: 64px;
+        height: 64px;
+        background: var(--cardbg);
+        border-radius: 10px;
+        box-shadow: 0 2px 12px #0008;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.1em;
+        cursor: pointer;
+        position: relative;
+        perspective: 500px;
+        outline: none;
+        border: 2px solid #23253a;
+        transition: box-shadow 0.18s, border 0.18s;
+      }
+      .card.open,
+      .card.found {
+        cursor: default;
+      }
+      .card-inner {
+        width: 100%;
+        height: 100%;
+        transition: transform 0.44s cubic-bezier(0.5, 2, 0.25, 1);
+        transform-style: preserve-3d;
+        position: absolute;
+        top: 0;
+        left: 0;
+      }
+      .card.open .card-inner,
+      .card.found .card-inner {
+        transform: rotateY(180deg);
+      }
+      .card-front,
+      .card-back {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        backface-visibility: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2em;
+        border-radius: 10px;
+      }
+      .card-front {
+        background: linear-gradient(135deg, #ffe59f 60%, #fff8 100%);
+        color: #23253a;
+        font-size: 2.15em;
+        transform: rotateY(180deg);
+      }
+      .card-back {
+        background: var(--panel);
+        font-size: 1.7em;
+        color: var(--primary);
+      }
+      .card.found .card-inner {
+        animation: found 0.6s;
+      }
+      @keyframes found {
+        0% {
+          box-shadow: 0 0 0 0 var(--accent);
+        }
+        30% {
+          box-shadow: 0 0 24px 6px var(--accent);
+        }
+        100% {
+          box-shadow: 0 0 0 0 transparent;
+        }
+      }
+      .button {
+        background: linear-gradient(90deg, var(--primary), #63e5f1 95%);
+        color: #23253a;
+        border: none;
+        border-radius: 8px;
+        padding: 10px 32px;
+        font-size: 1.1em;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 4px 16px #00f7ff18;
+        margin-top: 16px;
+        transition: background 0.18s, transform 0.14s, color 0.17s;
+      }
+      .button:hover {
+        background: linear-gradient(90deg, #24d1eb, #b5fff7 95%);
+        color: #173154;
+        transform: scale(1.04);
+      }
+      .start-screen,
+      .result-screen {
+        background: var(--panel);
+        border-radius: 14px;
+        box-shadow: 0 8px 38px #111c;
+        padding: 38px 28px;
+        position: absolute;
+        left: 50%;
+        top: 52%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        z-index: 20;
+        min-width: 250px;
+        max-width: 95vw;
+        color: var(--text);
+        animation: fade-in 0.7s;
+        display: none;
+      }
+      .start-screen {
+        display: block;
+      }
+      .settings-row {
+        margin: 15px 0;
+        font-size: 1.07em;
+      }
+      .settings-row label {
+        margin-right: 12px;
+        color: var(--primary);
+        font-weight: 500;
+      }
+      .settings-row select {
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid #3337;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 1em;
+        margin-right: 12px;
+      }
+      .settings-row option {
+        background: #23253a;
+        color: #e0e6ff;
+      }
+      @keyframes fade-in {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, -60%);
+        }
+        100% {
+          opacity: 1;
+          transform: translate(-50%, -50%);
+        }
+      }
+      @media (max-width: 600px) {
+        #memory-board {
+          grid-template-columns: repeat(4, 16vw);
+        }
+        .card {
+          width: 16vw;
+          height: 16vw;
+          min-width: 44px;
+          min-height: 44px;
+        }
+        h1 {
+          font-size: 1.2em;
+        }
+        .scoreboard {
+          font-size: 1em;
+          padding: 8px 5vw;
+        }
+        .start-screen,
+        .result-screen {
+          padding: 16px 2vw;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🃏 Mini Memory: Paare finden</h1>
+    <div class="scoreboard">
+      <span>Züge: <b id="moves">0</b></span>
+      <span>Zeit: <b id="timer">0</b>s</span>
+      <span>Gefunden: <b id="found">0</b>/<span id="totalPairs">8</span></span>
+    </div>
+    <div id="memory-board"></div>
+
+    <div class="start-screen" id="startScreen">
+      <h2>Starte dein Memory!</h2>
+      <div class="settings-row">
+        <label>Anzahl Paare:</label>
+        <select id="pairCount">
+          <option value="4">4</option>
+          <option value="6">6</option>
+          <option value="8" selected>8</option>
+          <option value="10">10</option>
+          <option value="12">12</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label>Zeitlimit:</label>
+        <select id="timeLimit">
+          <option value="0" selected>Unbegrenzt</option>
+          <option value="30">30 Sekunden</option>
+          <option value="60">1 Minute</option>
+          <option value="120">2 Minuten</option>
+          <option value="180">3 Minuten</option>
+        </select>
+      </div>
+      <button class="button" id="startBtn">Start</button>
+      <p style="margin-top: 18px; color: #7dd3fcbb; font-size: 0.96em">
+        Wähle, wie viele Paare du spielen möchtest und wie lange du Zeit
+        hast.<br />
+        Finde alle Paare so schnell wie möglich!
+      </p>
+    </div>
+
+    <div class="result-screen" id="resultScreen">
+      <h2 id="resultHeader">Fertig!</h2>
+      <div style="font-size: 1.1em; margin: 14px 0">
+        <span id="resultText"></span>
+      </div>
+      <button class="button" id="restartBtn">Nochmal spielen</button>
+    </div>
+
+    <script>
+      const EMOJIS = [
+        "🐶",
+        "🐱",
+        "🦊",
+        "🐸",
+        "🦉",
+        "🐼",
+        "🦁",
+        "🐢",
+        "🐙",
+        "🦄",
+        "🐳",
+        "🐵",
+        "🐰",
+        "🦋",
+        "🐞",
+        "🦖",
+        "🐲",
+        "🐺",
+        "🦓",
+        "🐬",
+        "🦩",
+        "🐥",
+        "🦔",
+        "🦢",
+      ];
+      let moves = 0,
+        matches = 0,
+        firstCard = null,
+        lockBoard = false,
+        timer = 0,
+        timerInterval = null;
+      let N_PAIRS = 8,
+        TIME_LIMIT = 0;
+      const board = document.getElementById("memory-board");
+      const movesEl = document.getElementById("moves");
+      const foundEl = document.getElementById("found");
+      const totalPairsEl = document.getElementById("totalPairs");
+      const timerEl = document.getElementById("timer");
+      const resultScreen = document.getElementById("resultScreen");
+      const resultHeader = document.getElementById("resultHeader");
+      const resultText = document.getElementById("resultText");
+      const restartBtn = document.getElementById("restartBtn");
+      const startScreen = document.getElementById("startScreen");
+      const startBtn = document.getElementById("startBtn");
+      const pairCount = document.getElementById("pairCount");
+      const timeLimit = document.getElementById("timeLimit");
+
+      function shuffle(a) {
+        for (let i = a.length - 1; i > 0; i--) {
+          let j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+      }
+      function startGame(settingsFromStartScreen = false) {
+        // Reset
+        moves = 0;
+        matches = 0;
+        firstCard = null;
+        lockBoard = false;
+        timer = 0;
+        movesEl.textContent = moves;
+        foundEl.textContent = matches;
+        timerEl.textContent = timer;
+        resultScreen.style.display = "none";
+        board.innerHTML = "";
+        // Einstellungen vom Startscreen übernehmen
+        if (settingsFromStartScreen) {
+          N_PAIRS = parseInt(pairCount.value);
+          TIME_LIMIT = parseInt(timeLimit.value);
+        }
+        totalPairsEl.textContent = N_PAIRS;
+        // Prepare cards
+        let emojis = EMOJIS.slice(0, N_PAIRS);
+        let cards = [...emojis, ...emojis];
+        shuffle(cards);
+        // Grid-Layout dynamisch setzen
+        let columns = N_PAIRS <= 5 ? 4 : N_PAIRS <= 8 ? 4 : 6;
+        board.style.gridTemplateColumns = `repeat(${columns}, 64px)`;
+        // Build board
+        cards.forEach((emoji, i) => {
+          let card = document.createElement("div");
+          card.className = "card";
+          card.tabIndex = 0;
+          card.innerHTML = `
+          <div class="card-inner">
+            <div class="card-front">${emoji}</div>
+            <div class="card-back">?</div>
+          </div>
+        `;
+          card.setAttribute("data-emoji", emoji);
+          card.setAttribute("data-idx", i);
+          card.addEventListener("click", onCardClick);
+          board.appendChild(card);
+        });
+        // Start timer
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          timer++;
+          timerEl.textContent = timer;
+          if (TIME_LIMIT && timer >= TIME_LIMIT) {
+            clearInterval(timerInterval);
+            showResult(true);
+          }
+        }, 1000);
+        // Hide start
+        startScreen.style.display = "none";
+        resultScreen.style.display = "none";
+        board.scrollIntoView({ behavior: "smooth" });
+      }
+      function onCardClick(e) {
+        if (lockBoard) return;
+        let card = e.currentTarget;
+        if (card.classList.contains("open") || card.classList.contains("found"))
+          return;
+        card.classList.add("open");
+        if (!firstCard) {
+          firstCard = card;
+          return;
+        }
+        moves++;
+        movesEl.textContent = moves;
+        let emoji1 = firstCard.getAttribute("data-emoji");
+        let emoji2 = card.getAttribute("data-emoji");
+        if (emoji1 === emoji2 && firstCard !== card) {
+          firstCard.classList.add("found");
+          card.classList.add("found");
+          matches++;
+          foundEl.textContent = matches;
+          firstCard = null;
+          if (matches === N_PAIRS) setTimeout(() => showResult(false), 800);
+        } else {
+          lockBoard = true;
+          setTimeout(() => {
+            firstCard.classList.remove("open");
+            card.classList.remove("open");
+            firstCard = null;
+            lockBoard = false;
+          }, 800);
+        }
+      }
+      function showResult(isTimeUp) {
+        clearInterval(timerInterval);
+        resultScreen.style.display = "block";
+        if (isTimeUp) {
+          resultHeader.textContent = "Zeit abgelaufen!";
+          resultText.innerHTML = `
+          Du hast <b>${matches}/${N_PAIRS}</b> Paare gefunden.<br>
+          Probiere es nochmal!
+        `;
+        } else {
+          resultHeader.textContent = "Fertig!";
+          let scoreMsg;
+          if (moves <= N_PAIRS * 2.2)
+            scoreMsg = "Unglaublich! Memory-Champion 🏆";
+          else if (moves <= N_PAIRS * 3) scoreMsg = "Sehr gut gespielt! 🎉";
+          else if (moves <= N_PAIRS * 4.5) scoreMsg = "Gut gemacht!";
+          else scoreMsg = "Geschafft! Übung macht den Meister!";
+          resultText.innerHTML = `
+          Du hast <b>${moves}</b> Züge und <b>${timer}</b> Sekunden gebraucht.<br>
+          <span style="display:block;margin-top:10px;font-size:1.1em;">${scoreMsg}</span>
+        `;
+        }
+      }
+      restartBtn.onclick = function () {
+        startScreen.style.display = "block";
+        resultScreen.style.display = "none";
+        board.innerHTML = "";
+        movesEl.textContent = 0;
+        foundEl.textContent = 0;
+        timerEl.textContent = 0;
+      };
+      startBtn.onclick = function () {
+        startGame(true);
+      };
+      // Init mit Startfenster
+      startScreen.style.display = "block";
+    </script>
+  </body>
+</html>

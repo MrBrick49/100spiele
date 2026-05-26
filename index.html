@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>MrBrick49 · Spiele-Übersicht</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0fe1ff" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root{
+      --bg1:#151726; --bg2:#181a25; --bg3:#111218;
+      --glass:rgba(32,36,56,.56);
+      --glass-2:rgba(36,50,84,.63);
+      --cyan:#00eaff; --cyan-2:#75f0fe; --glow:#53e4ff;
+      --fg:#eafcff; --fg-2:#c2f7ff; --muted:#9cc7d1;
+    }
+    * { box-sizing: border-box }
+    html, body { height:100%; margin:0 }
+    body {
+      min-height:100vh; display:flex; flex-direction:column; align-items:center;
+      font-family:'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0f1320;
+      color:var(--fg); overflow-x:hidden;
+    }
+
+    /* Leicht animierter Icon-Hintergrund */
+    #bg-canvas{
+      position:fixed; inset:0; width:100vw; height:100vh; z-index:0; pointer-events:none;
+      opacity:.38; filter:saturate(140%); transition:opacity .4s ease;
+    }
+
+    /* Verlauf-Overlay entfernt – einheitlicher Hintergrund ohne sichtbare Trennkante */
+
+    /* Loader */
+    .loader-bg{position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center;
+      background:#0f1320; transition:opacity .6s}
+    .loader-img-zoom{width:120px; filter:drop-shadow(0 0 40px #60cfffcc) drop-shadow(0 0 90px #00eaffcc);
+      animation:loaderZoomInIMG 1.15s cubic-bezier(.35,.7,.5,1.08) forwards}
+    @keyframes loaderZoomInIMG{
+      0%{opacity:1; transform:scale(1)} 60%{transform:scale(1.18)}
+      80%{transform:scale(1.7)} 100%{opacity:0; transform:scale(3)}
+    }
+
+    /* Header */
+    .header-wrap{width:min(1100px,94vw); margin:48px auto 18px; position:relative; z-index:2}
+    .glass-header{
+      background:var(--glass); border:1.5px solid #59e7ff44; border-radius:38px;
+      box-shadow:0 6px 44px 0 #0ff9fb33, 0 1.5px 8px 0 #4ecaff22;
+      backdrop-filter: blur(26px) saturate(200%); -webkit-backdrop-filter: blur(26px) saturate(200%);
+      padding:22px 22px; display:flex; align-items:center; gap:16px; overflow:hidden;
+    }
+    .glass-header::after{content:""; position:absolute; top:16px; right:30px; width:88px; height:44px;
+      background:linear-gradient(100deg,rgba(0,255,255,.16),rgba(80,185,255,0));
+      filter:blur(10px); border-radius:22px; opacity:.75; pointer-events:none}
+    .header-img-icon{width:46px; height:46px; object-fit:contain; filter: drop-shadow(0 0 18px #25d8ffcc) drop-shadow(0 0 18px #1ad6f3aa)}
+    .title h1{
+      margin:0; font-size:2.1rem; letter-spacing:1.2px; font-weight:800;
+      background: linear-gradient(90deg,var(--cyan) 0%,var(--cyan-2) 100%);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+      text-shadow:0 3px 30px #53e4ffb8;
+    }
+
+    /* Controls */
+    .controls{
+      display:grid; grid-template-columns:1fr 180px max-content; gap:12px; margin-top:12px;
+    }
+    .input, .select {
+      background:rgba(0,255,255,.10); border:1.2px solid #53e4ff55; color:var(--fg);
+      border-radius:14px; padding:12px 14px; font-size:.98rem; outline:none;
+      transition:.25s border, .25s background, .25s box-shadow;
+    }
+    .input:focus, .select:focus{ border:1.7px solid var(--cyan); box-shadow:0 0 0 3px #00eaff22 }
+    .toggle{
+      display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:14px;
+      border:1.2px solid #53e4ff55; background:rgba(0,255,255,.08); cursor:pointer; font-weight:700;
+      user-select:none;
+    }
+    .toggle input{ appearance:none; width:38px; height:22px; border-radius:999px; position:relative; background:#0d2430; border:1px solid #1bb8d4; outline:none; transition:.2s}
+    .toggle input::after{content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%;
+      background:var(--cyan); transition:.22s}
+    .toggle input:checked{ background:#0fb3c9 }
+    .toggle input:checked::after{ left:18px }
+
+    /* Section Headings */
+    .section{
+      width:min(1100px,94vw); margin:16px auto 8px; position:relative; z-index:2;
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
+    .section h2{
+      margin:0; font-size:1.15rem; letter-spacing:.08em; font-weight:800; text-transform:uppercase;
+      color:var(--fg-2);
+    }
+    .section small{ color:var(--muted) }
+
+    /* Chips */
+    .chip-row{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px }
+    .chip {
+      background:rgba(0,255,255,.10); border:1.2px solid #53e4ff55; color:var(--fg);
+      border-radius:14px; padding:8px 12px; font-size:.9rem; font-weight:700; cursor:pointer; user-select:none;
+      transition:.2s;
+    }
+    .chip.active{ background:rgba(0,255,255,.22); border-color:#53e4ffff }
+
+    /* Grids & Cards */
+    .grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap:22px; width:min(1100px,94vw); margin:12px auto 60px; position:relative; z-index:2}
+    .game-card, .planned-card{
+      background:var(--glass-2); border:1.5px solid #00eaff45; border-radius:22px;
+      box-shadow:0 5px 18px 0 #00eaff33; backdrop-filter: blur(18px) saturate(185%);
+      padding:18px 16px; display:flex; flex-direction:column; align-items:center; gap:10px;
+      transform:translateY(14px) scale(.98); opacity:0;
+      transition: transform .45s cubic-bezier(.17,.67,.3,1), opacity .45s, border .2s, box-shadow .2s;
+    }
+    .game-card.reveal, .planned-card.reveal{ transform:translateY(0) scale(1); opacity:1 }
+    .game-card:hover, .planned-card:hover{ transform:translateY(-6px) scale(1.03); box-shadow:0 15px 44px 0 #09f9fd44; border-color:var(--cyan) }
+    .game-title{
+      font-size:1.18rem; font-weight:800; text-align:center;
+      background:linear-gradient(90deg,#85e8fa 25%,var(--cyan) 85%); -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    }
+    .badge{ font-size:.72rem; font-weight:800; color:#00363d; background:linear-gradient(90deg,#9fffff,#55f0ff);
+      padding:4px 8px; border-radius:999px; border:1px solid #52e6ff; box-shadow: 0 0 12px #00f0ff66}
+    .badge.work{ color:#08242a; background:linear-gradient(90deg,#ffe29f,#ffd166); border-color:#ffd16699; box-shadow:0 0 12px #ffd16666 }
+    .meta{ font-size:.8rem; color:var(--muted) }
+    .thumb{ width:84px; height:84px; border-radius:18px; border:1px solid #46dff055; background:radial-gradient(120px 60px at 50% 30%, #0ef, #0b1930 70%);
+      display:grid; place-items:center; box-shadow: inset 0 8px 28px #0ef3 }
+    .thumb img{ width:60px; height:60px; object-fit:contain; filter: drop-shadow(0 0 10px #22e5ffcc) }
+    .btn-row{ display:flex; gap:8px; flex-wrap:wrap; justify-content:center }
+    .game-link, .copy-btn, .soon-btn{
+      text-decoration:none; color:var(--cyan); font-weight:800; font-size:.98rem;
+      padding:10px 16px; background:rgba(0,255,255,.10); border-radius:14px; border:1.4px solid #53e4ff77;
+      box-shadow:0 2px 14px #53e4ff18; transition: background .23s, border .23s, transform .05s;
+    }
+    .game-link:hover, .copy-btn:hover, .soon-btn:hover{ background:rgba(0,255,255,.18); border-color:#53e4ff }
+    .soon-btn{ cursor:pointer }
+    .eta{ font-size:.75rem; color:var(--muted) }
+
+    /* Toast & Empty */
+    .toast{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(20px);
+      background:#0a2230; border:1px solid #2ed7ff99; border-radius:12px; padding:10px 14px; opacity:0;
+      transition:.25s; z-index:50 }
+    .toast.show{ opacity:1; transform:translateX(-50%) translateY(0) }
+    .empty{ text-align:center; opacity:.8; padding:40px 10px }
+
+    /* Mobile */
+    @media (max-width: 700px){
+      .header-wrap{ margin-top:22px }
+      .glass-header{ border-radius:26px }
+      .title h1{ font-size:1.4rem }
+      .controls{ grid-template-columns:1fr; }
+      .thumb{ width:72px; height:72px } .thumb img{ width:52px; height:52px }
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce){
+      #bg-canvas{ opacity:.12 }
+      .game-card, .planned-card, .loader-img-zoom{ transition:none; animation:none }
+    }
+  </style>
+</head>
+<body>
+  <!-- Loader -->
+  <div class="loader-bg" id="loader" aria-hidden="true">
+    <img class="loader-img-zoom" src="https://area51.cybob.com/praktikum/leo/100spiele/image.png" alt="Ladeanimation Controller" />
+  </div>
+
+  <!-- Subtil animierter Icon-Background -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <!-- Header + Controls -->
+  <div class="header-wrap">
+    <div class="glass-header">
+      <img class="header-img-icon" src="https://mrbrick49.de/100spiele/image.png" alt="Controller Icon" width="46" height="46" />
+      <div class="title">
+        <h1>Spiele-Übersicht</h1>
+        <div class="controls" role="group" aria-label="Filter und Sortierung">
+          <input id="search" class="input" type="search" placeholder="🔎 Spiel suchen … (z. B. Memory, Quiz)" aria-label="Spiele durchsuchen">
+          <select id="sort" class="select" aria-label="Sortierung">
+            <option value="newest">Neueste zuerst</option>
+            <option value="az">A–Z</option>
+            <option value="za">Z–A</option>
+          </select>
+          <label class="toggle" title="Hintergrund animieren an/aus">
+            <input id="animToggle" type="checkbox" checked aria-label="Animation Hintergrund">
+            <span>🎮 Hintergrund</span>
+          </label>
+        </div>
+        <div id="chips" class="chip-row" aria-label="Tags"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fertig -->
+  <div class="section">
+    <h2>Fertige Spiele</h2>
+    <small>Bereit zum Spielen 🎮</small>
+  </div>
+  <main id="grid" class="grid" aria-live="polite"></main>
+
+  <!-- In Arbeit (unten) -->
+  <div class="section" id="planned-section">
+    <h2>In Arbeit</h2>
+    <small>Prototypen & geplante Releases</small>
+  </div>
+  <section id="plannedGrid" class="grid" aria-label="In Arbeit – Spiele"></section>
+
+  <div id="empty" class="empty" hidden>Keine Spiele gefunden. Filter zurücksetzen oder Suchbegriff ändern.</div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite">Link kopiert ✅</div>
+
+  <script>
+    /***************
+     * Datenquellen *
+     ***************/
+    // Fertige Spiele
+    const GAMES = [
+      { title:"Snake Game", url:"https://mrbrick49.de/100spiele/snakegame/", tags:["Arcade","Klassiker"], added:"2025-08-01" },
+      { title:"Tap Reflex", url:"https://mrbrick49.de/100spiele/tapreflex/", tags:["Reaktion","Arcade"], added:"2025-07-20" },
+      { title:"Quiz Game", url:"https://mrbrick49.de/100spiele/quizgame/", tags:["Quiz","Wissen"], added:"2025-07-14" },
+      { title:"Number Tap Game", url:"https://mrbrick49.de/numbertapgame/", tags:["Reaktion","Zahlen"], added:"2025-07-01" },
+      { title:"Mini Memory", url:"https://mrbrick49.de/100spiele/minimemory/", tags:["Memory","Merken"], added:"2025-08-10" },
+      { title:"Farbenjagd", url:"https://mrbrick49.de/100spiele/farbenjagd/", tags:["Farben","Reaktion"], added:"2025-07-28" },
+      { title:"Emoji Memory Race", url:"https://mrbrick49.de/100spiele/emojimemoryrace/", tags:["Memory","Speedrun"], added:"2025-08-12" },
+      { title:"Escape the Maze", url:"https://mrbrick49.de/100spiele/escapethemaze/", tags:["Labyrinth","Puzzle"], added:"2025-08-05" },
+      { title:"Flappy Block", url:"https://mrbrick49.de/100spiele/flappyblock/", tags:["Arcade","Skill"], added:"2025-08-24" },
+      { title:"Rapid Math", url:"https://mrbrick49.de/100spiele/rapidmath/", tags:["Rechnen","Reflex"], added:"2025-08-24" },
+      { title:"Simon Remix", url:"https://mrbrick49.de/100spiele/simonremix/", tags:["Memory","Sound"], added:"2025-08-24" },
+      { title:"Space Dodger", url:"https://mrbrick49.de/100spiele/spacedodger/", tags:["Skill","Arcade"], added:"2025-09-1" },
+        { title:"2048 Fusion", url:"https://mrbrick49.de/100spiele/2048fusion/", tags:["Puzzle","Zahlen"], added:"2025-09-1" },
+    ];
+
+    // „In Arbeit“-Ideen
+    const PLANNED = [
+      { title:"Tower Stack",        slug:"towerstack",     tags:["Timing","Arcade"],   eta:"2025-09" },
+      { title:"Minesweeper Neo",    slug:"minesweeperneo", tags:["Puzzle","Logik"],    eta:"2025-10" },
+      { title:"Space Dodger",       slug:"spacedodger",    tags:["Skill","Arcade"],    eta:"2025-09" },
+      { title:"WordSprint",         slug:"wordsprint",     tags:["Wörter","Schnell"],  eta:"2025-10" }
+    ];
+
+    const ICON_SRC = "https://mrbrick49.de/100spiele/image.png"; // Fallback-Icon
+
+    /*****************
+     * DOM-Elemente  *
+     *****************/
+    const grid = document.getElementById('grid');
+    const plannedGrid = document.getElementById('plannedGrid');
+    const chipsRow = document.getElementById('chips');
+    const searchEl = document.getElementById('search');
+    const sortEl = document.getElementById('sort');
+    const animToggle = document.getElementById('animToggle');
+    const emptyEl = document.getElementById('empty');
+    const toast = document.getElementById('toast');
+    // Overlay entfernt – keine zusätzlichen DOM-Refs nötig
+
+    /*****************
+     * Helpers        *
+     *****************/
+    function daysDiff(dateStr){
+      const d = new Date(dateStr);
+      return Math.floor((Date.now() - d.getTime()) / (1000*60*60*24));
+    }
+    function isNew(dateStr){ return daysDiff(dateStr) <= 21 } // 21 Tage als "Neu"
+    function uniqueTags(data){
+      const set = new Set();
+      data.forEach(g => g.tags?.forEach(t => set.add(t)));
+      return Array.from(set).sort((a,b)=>a.localeCompare(b,'de'));
+    }
+    function showToast(msg="Link kopiert ✅"){
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(()=> toast.classList.remove('show'), 1500);
+    }
+
+    /*****************
+     * Tags/Chips     *
+     *****************/
+    let activeTags = new Set();
+    function renderChips(){
+      chipsRow.innerHTML = '';
+      const tags = uniqueTags([...GAMES, ...PLANNED]);
+      tags.forEach(tag=>{
+        const chip = document.createElement('button');
+        chip.className = 'chip';
+        chip.type = 'button';
+        chip.textContent = '# ' + tag;
+        chip.setAttribute('aria-pressed','false');
+        chip.addEventListener('click', ()=>{
+          if(activeTags.has(tag)){ activeTags.delete(tag); chip.classList.remove('active'); chip.setAttribute('aria-pressed','false');}
+          else { activeTags.add(tag); chip.classList.add('active'); chip.setAttribute('aria-pressed','true'); }
+          applyFilters();
+        });
+        chipsRow.appendChild(chip);
+      });
+    }
+
+    /*****************
+     * Cards          *
+     *****************/
+    function baseThumb(){
+      const thumb = document.createElement('div'); thumb.className='thumb';
+      const img = document.createElement('img'); img.src = ICON_SRC; img.alt = 'Spiel-Icon';
+      thumb.appendChild(img);
+      return thumb;
+    }
+    function cardFinished(game){
+      const card = document.createElement('article');
+      card.className = 'game-card'; card.tabIndex = 0; card.setAttribute('role','group'); card.setAttribute('aria-label', game.title);
+      card.appendChild(baseThumb());
+
+      if(isNew(game.added)){
+        const badge = document.createElement('span'); badge.className='badge'; badge.textContent='NEU';
+        badge.title = 'vor ' + daysDiff(game.added) + ' Tagen';
+        card.appendChild(badge);
+      }
+
+      const title = document.createElement('div'); title.className='game-title'; title.textContent = game.title;
+      const meta = document.createElement('div'); meta.className='meta'; meta.textContent = (game.tags?.join(' · ') || '');
+      const btnRow = document.createElement('div'); btnRow.className='btn-row';
+
+      const play = document.createElement('a');
+      play.href = game.url; play.target='_blank'; play.rel='noopener';
+      play.className='game-link'; play.textContent='Spiel starten';
+
+      const copy = document.createElement('button');
+      copy.type='button'; copy.className='copy-btn'; copy.textContent='Link kopieren';
+      copy.addEventListener('click', async ()=>{
+        try{ await navigator.clipboard.writeText(game.url); showToast(); }
+        catch{ showToast('Kopieren fehlgeschlagen'); }
+      });
+
+      btnRow.append(play, copy);
+      card.append(title, meta, btnRow);
+
+      card.addEventListener('keydown', (e)=>{
+        if(e.key==='Enter' || e.key===' '){ e.preventDefault(); window.open(game.url, '_blank', 'noopener'); }
+      });
+
+      return card;
+    }
+
+    function cardPlanned(p){
+      const url = `https://mrbrick49.de/100spiele/${p.slug}/`;
+      const card = document.createElement('article');
+      card.className = 'planned-card'; card.tabIndex = 0; card.setAttribute('role','group'); card.setAttribute('aria-label', p.title);
+
+      card.appendChild(baseThumb());
+
+      const badge = document.createElement('span'); badge.className='badge work'; badge.textContent='IN ARBEIT';
+      card.appendChild(badge);
+
+      const title = document.createElement('div'); title.className='game-title'; title.textContent = p.title;
+      const meta = document.createElement('div'); meta.className='meta'; meta.textContent = (p.tags?.join(' · ') || '');
+      const eta = document.createElement('div'); eta.className='eta'; eta.textContent = `ETA: ${p.eta}`;
+
+      const btnRow = document.createElement('div'); btnRow.className='btn-row';
+
+      const soon = document.createElement('button');
+      soon.type='button'; soon.className='soon-btn'; soon.textContent='Demo (bald verfügbar)';
+      soon.addEventListener('click', ()=> showToast('Bald verfügbar 🚧'));
+
+      const copy = document.createElement('button');
+      copy.type='button'; copy.className='copy-btn'; copy.textContent='Link kopieren';
+      copy.addEventListener('click', async ()=>{
+        try{ await navigator.clipboard.writeText(url); showToast(); }
+        catch{ showToast('Kopieren fehlgeschlagen'); }
+      });
+
+      btnRow.append(soon, copy);
+      card.append(title, meta, eta, btnRow);
+
+      card.addEventListener('keydown', (e)=>{
+        if(e.key==='Enter' || e.key===' '){ e.preventDefault(); showToast('Bald verfügbar 🚧'); }
+      });
+
+      return card;
+    }
+
+    /*****************
+     * Render         *
+     *****************/
+    function renderPlanned(list){
+      plannedGrid.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      list.forEach(p => frag.appendChild(cardPlanned(p)));
+      plannedGrid.appendChild(frag);
+      revealObserve(plannedGrid.querySelectorAll('.planned-card'));
+    }
+
+    function renderFinished(list){
+      grid.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      list.forEach(game => frag.appendChild(cardFinished(game)));
+      grid.appendChild(frag);
+      revealObserve(grid.querySelectorAll('.game-card'));
+    }
+
+    function revealObserve(nodes){
+      const obs = new IntersectionObserver((entries,observer)=>{
+        entries.forEach(en=>{
+          if(en.isIntersecting){ en.target.classList.add('reveal'); observer.unobserve(en.target); }
+        });
+      }, { threshold:.18 });
+      nodes.forEach(el=> obs.observe(el));
+    }
+
+    /*****************
+     * Filter/Sort    *
+     *****************/
+    function applyFilters(){
+      const q = searchEl.value.trim().toLowerCase();
+      const sort = sortEl.value;
+
+      // Fertige Spiele
+      let list = GAMES.slice();
+      if(q){
+        list = list.filter(g =>
+          g.title.toLowerCase().includes(q) ||
+          (g.tags || []).some(t => t.toLowerCase().includes(q))
+        );
+      }
+      if(activeTags.size){
+        list = list.filter(g => g.tags?.some(t => activeTags.has(t)));
+      }
+      if(sort === 'az') list.sort((a,b)=> a.title.localeCompare(b.title,'de'));
+      else if(sort === 'za') list.sort((a,b)=> b.title.localeCompare(a.title,'de'));
+      else list.sort((a,b)=> new Date(b.added) - new Date(a.added));
+      renderFinished(list);
+
+      // In Arbeit
+      let planned = PLANNED.slice();
+      if(q){
+        planned = planned.filter(p =>
+          p.title.toLowerCase().includes(q) ||
+          (p.tags || []).some(t => t.toLowerCase().includes(q))
+        );
+      }
+      if(activeTags.size){
+        planned = planned.filter(p => p.tags?.some(t => activeTags.has(t)));
+      }
+      planned.sort((a,b)=> (a.eta||'').localeCompare(b.eta||'') || a.title.localeCompare(b.title,'de'));
+      renderPlanned(planned);
+
+      // Leere-State nur wenn beides leer
+      emptyEl.hidden = !(list.length===0 && planned.length===0);
+
+      // Leere-State nur wenn beides leer
+      emptyEl.hidden = !(list.length===0 && planned.length===0);
+    }
+
+    searchEl.addEventListener('input', applyFilters);
+    sortEl.addEventListener('change', applyFilters);
+
+    // Tastatur-Navigation über beide Grids
+    document.addEventListener('keydown', (e)=>{
+      const cards = Array.from(document.querySelectorAll('.game-card, .planned-card'));
+      if(!cards.length) return;
+      const idx = cards.findIndex(c => c === document.activeElement);
+      const focused = (idx>=0) ? cards[idx] : null;
+      const gridEl = focused?.classList.contains('planned-card') ? plannedGrid : grid;
+      const sample = focused || grid.querySelector('.game-card') || plannedGrid.querySelector('.planned-card');
+      const cols = sample ? Math.max(1, Math.floor(gridEl.clientWidth / (sample.clientWidth + 22))) : 3;
+
+      if(['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.key)){
+        e.preventDefault();
+        let next = idx;
+        if(e.key==='ArrowRight') next = Math.min(cards.length-1, (idx<0?0:idx+1));
+        if(e.key==='ArrowLeft')  next = Math.max(0, (idx<0?0:idx-1));
+        if(e.key==='ArrowDown')  next = Math.min(cards.length-1, (idx<0?0:idx+cols));
+        if(e.key==='ArrowUp')    next = Math.max(0, (idx<0?0:idx-cols));
+        cards[next]?.focus();
+      }
+    });
+
+    /*****************
+     * Loader         *
+     *****************/
+    window.addEventListener('DOMContentLoaded', ()=>{
+      setTimeout(()=>{
+        const loader = document.getElementById('loader');
+        loader.style.opacity = '0';
+        setTimeout(()=> loader.remove(), 650);
+      }, 900);
+    });
+
+    /**********************************************
+     * Neuer subtiler Icon-Hintergrund (3 Ebenen) *
+     **********************************************/
+    (function(){
+            
+      const canvas = document.getElementById('bg-canvas');
+      const ctx = canvas.getContext('2d', { alpha:true });
+      const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+      const IMG_URL = "https://area51.cybob.com/praktikum/leo/100spiele/image.png";
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.src = IMG_URL;
+
+      let W=0, H=0, running=true, rafId=null, last=0, hidden=false;
+
+      const layers = []; // je Layer: {items:[], blur, alpha, speed, rot}
+      let parTX=0, parTY=0, parX=0, parY=0; // Parallax (sanft)
+      let scrollY = 0;
+
+      function resize(){
+        W = Math.floor(window.innerWidth);
+        H = Math.floor(window.innerHeight);
+        canvas.width  = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        canvas.style.width = W + "px";
+        canvas.style.height = H + "px";
+        ctx.setTransform(DPR,0,0,DPR,0,0);
+        buildLayers();
+      }
+      window.addEventListener('resize', resize, { passive:true });
+
+      function buildLayers(){
+        layers.length = 0;
+        // Dichte skaliert mit Breite, aber dezent
+        const base = Math.max(8, Math.floor(W/180));
+        layers.push(makeLayer(base * 0.9, 0.013, 36, 54, 1.4, 0.16)); // fern
+        layers.push(makeLayer(base * 1.0, 0.020, 44, 64, 1.0, 0.20)); // mittel
+        layers.push(makeLayer(base * 0.7, 0.030, 56, 78, 0.6, 0.24)); // nah
+      }
+
+      function makeLayer(count, speed, sMin, sMax, blur, alpha){
+        const items = [];
+        for(let i=0;i<count;i++){
+          const size = sMin + Math.random()*(sMax-sMin);
+          items.push({
+            x: Math.random()*W, y: Math.random()*H,
+            vx: (Math.random()<.5?-1:1)*(speed + Math.random()*speed*0.6),
+            vy: (Math.random()<.5?-1:1)*(speed*0.4 + Math.random()*speed*0.6),
+            a: Math.random()*Math.PI*2,
+            va: (Math.random()-.5)*speed*0.35,
+            s: size,
+          });
+        }
+        return { items, blur, alpha };
+      }
+
+      // Maus-Parallax (minimal)
+      window.addEventListener('pointermove', (e)=>{
+        const nx = (e.clientX / W - 0.5);
+        const ny = (e.clientY / H - 0.5);
+        parTX = nx * 12;  // Max Offset in px
+        parTY = ny * 8;
+      }, { passive:true });
+
+      // Scroll-Parallax (minimal)
+      window.addEventListener('scroll', ()=>{
+        scrollY = window.scrollY * 0.02;
+      }, { passive:true });
+
+      // Sichtbarkeit – pausieren
+      document.addEventListener('visibilitychange', ()=>{
+        hidden = document.hidden;
+        if(hidden){ stop(); }
+        else if(running){ start(); }
+      });
+
+      function step(dt){
+        // Parallax sanft annähern
+        parX += (parTX - parX) * 0.06;
+        parY += (parTY - parY) * 0.06;
+
+        ctx.clearRect(0,0,W,H);
+        for(const L of layers){
+          ctx.save();
+          ctx.globalAlpha = L.alpha;
+          ctx.filter = `blur(${L.blur}px)`;
+          for(const it of L.items){
+            it.x += it.vx * dt;
+            it.y += (it.vy + Math.sin((performance.now()+it.x)*0.0006)*0.06) * dt;
+            it.a += it.va * dt;
+
+            // Wrap statt Abprallen (ruhiger)
+            if(it.x < -it.s) it.x = W + it.s;
+            if(it.x > W + it.s) it.x = -it.s;
+            if(it.y < -it.s) it.y = H + it.s;
+            if(it.y > H + it.s) it.y = -it.s;
+
+            ctx.save();
+            const depth = (L.blur+0.6); // Verdünnt Parallax je nach Tiefenebene
+            ctx.translate(it.x + parX/depth, it.y + (parY + scrollY)/depth);
+            ctx.rotate(it.a);
+            ctx.drawImage(img, -it.s/2, -it.s/2, it.s, it.s);
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+      }
+
+      function loop(ts){
+        if(!running || hidden) return;
+        if(!last) last = ts;
+        const dt = Math.min(40, ts - last); // Cap delta (ms)
+        last = ts;
+        step(dt);
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function start(){
+        if(rafId) cancelAnimationFrame(rafId);
+        last = 0;
+        rafId = requestAnimationFrame(loop);
+        canvas.style.opacity = '.26';
+      }
+      function stop(){
+        if(rafId) cancelAnimationFrame(rafId);
+        rafId = null;
+        const ctx2 = ctx;
+        ctx2 && ctx2.clearRect(0,0,W,H);
+        canvas.style.opacity = '.10';
+      }
+
+      // Toggle Schalter
+      animToggle.addEventListener('change', e => {
+        if(e.target.checked){ running = true; if(!hidden) start(); }
+        else { running = false; stop(); }
+      });
+
+      // Reduced-Motion respektieren
+      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      mq.addEventListener?.('change', ()=>{
+        if(mq.matches){ running=false; stop(); }
+        else if(animToggle.checked){ running=true; start(); }
+      });
+
+      img.onload = ()=>{ resize(); if(!mq.matches && animToggle.checked) start();  };
+      if(img.complete) { img.onload(); } // Cache-Fall
+    })();
+
+    /*****************
+     * Init           *
+     *****************/
+    renderChips();
+    applyFilters();
+  </script>
+</body>
+</html>

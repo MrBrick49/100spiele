@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rapid Math — Leo</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#6aa8ff">
+  <style>
+    :root{
+      --bg1:#0d1224; --bg2:#1a2038; --panel:rgba(255,255,255,.08); --stroke:rgba(255,255,255,.2);
+      --fg:#e8eeff; --muted:#b6c2e1; --accent:#7aa8ff; --ok:#40d98b; --warn:#ffcf66; --err:#ff7171;
+      --blur:14px; --radius:18px; --ring:0 0 0 3px rgba(122,168,255,.35);
+    }
+    [data-theme="day"]{
+      --bg1:#c7e3ff; --bg2:#f8fbff; --panel:rgba(255,255,255,.45); --stroke:rgba(0,0,0,.07);
+      --fg:#0d1224; --muted:#42506e; --accent:#3b7cff; --ok:#0c915a; --warn:#b56a00; --err:#c24747;
+    }
+    html,body{height:100%}
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+      color:var(--fg);
+      background: radial-gradient(1200px 800px at 80% -10%, var(--bg1) 10%, transparent 60%),
+                  radial-gradient(1000px 650px at 10% 110%, var(--bg1) 10%, transparent 60%),
+                  linear-gradient(180deg, var(--bg2), var(--bg1) 60%, var(--bg2));
+      overflow:hidden;
+    }
+
+    /* Parallax */
+    .parallax{ position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+    .layer{ position:absolute; inset:0; opacity:.45; filter:blur(0.6px);
+      background:
+        radial-gradient(12px 12px at 10% 30%, rgba(255,255,255,.06) 0 60%, transparent 61%),
+        radial-gradient(10px 10px at 80% 60%, rgba(255,255,255,.06) 0 60%, transparent 61%),
+        radial-gradient(8px 8px at 30% 80%, rgba(255,255,255,.06) 0 60%, transparent 61%);
+      animation: drift 60s linear infinite; }
+    .layer.two{opacity:.25; filter:blur(1.2px); animation-duration: 90s;}
+    .layer.three{opacity:.18; filter:blur(2px); animation-duration: 140s;}
+    @keyframes drift{ from{transform: translateX(0)} to{transform: translateX(-800px)} }
+
+    /* Stage */
+    #wrap{ position:relative; width:100vw; height:100vh; display:grid; place-items:center; z-index:1; }
+    canvas{ width:min(100vw, 100vh*0.56*1.2); height:min(100vh, 100vw/0.56/1.2); max-width:92vw; max-height:92vh; border-radius:20px; box-shadow: 0 20px 60px rgba(0,0,0,.35); background: transparent;}
+    @media (max-aspect-ratio: 3/4){ canvas{ width: 94vw; height: 70vh;} }
+
+    /* Glass UI */
+    .panel{ position:absolute; left:50%; transform:translateX(-50%);
+      z-index:5;
+      background:var(--panel); border:1px solid var(--stroke); backdrop-filter: blur(var(--blur));
+      border-radius: var(--radius); padding:18px 20px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+    .panel h1{margin:0 0 6px; font-weight:800; letter-spacing:.3px;}
+    .muted{color:var(--muted); font-size:.95rem}
+    .row{display:flex; gap:12px; flex-wrap:wrap; align-items:center}
+    .col{display:flex; flex-direction:column; gap:10px}
+    .center{text-align:center}
+
+    /* Chips / Buttons */
+    .topbar{ position:absolute; top:18px; left:50%; transform:translateX(-50%);
+      display:flex; gap:10px; align-items:center; z-index:3;
+      background:var(--panel); border:1px solid var(--stroke); backdrop-filter: blur(var(--blur));
+      border-radius: 999px; padding:8px 12px; }
+    .chip{ padding:6px 10px; border-radius:999px; font-weight:700; background:rgba(255,255,255,.08); border:1px solid var(--stroke); }
+    .iconbtn{ width:38px; height:38px; border-radius:12px; display:grid; place-items:center; cursor:pointer;
+      background:rgba(255,255,255,.08); border:1px solid var(--stroke);
+      transition:.2s transform, .2s opacity, .2s background; }
+    .iconbtn:hover{transform:translateY(-1px)} .iconbtn:active{transform:translateY(0)}
+
+    .btn{ appearance:none; border:none; padding:12px 16px; font-weight:700; color:var(--fg);
+      background:linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #000 30%));
+      border-radius:14px; cursor:pointer; transition:.2s transform, .2s filter, .2s opacity;
+      box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 35%, transparent); }
+    .btn:hover{transform: translateY(-1px)} .btn:active{transform: translateY(0)}
+    .btn.ghost{ background: transparent; border:1px solid var(--stroke); box-shadow:none; font-weight:600; }
+    .switch{display:inline-flex; align-items:center; gap:10px; cursor:pointer; user-select:none}
+    .switch input{appearance:none; width:46px; height:28px; border-radius:999px; background:rgba(255,255,255,.18); border:1px solid var(--stroke); position:relative; outline:none; transition:.2s}
+    .switch input::after{content:""; position:absolute; width:22px; height:22px; background:#fff; border-radius:50%; top:50%; left:3px; transform:translateY(-50%); transition:.2s}
+    .switch input:checked{background: color-mix(in srgb, var(--accent) 35%, rgba(255,255,255,.25))}
+    .switch input:checked::after{left:21px}
+
+    .hidden{display:none !important}
+
+    /* Screens */
+    #home{ top: 50%; transform: translate(-50%, -50%); }
+    #home .title{font-size: clamp(28px, 4.8vw, 46px); line-height:1.05}
+    #home .subtitle{margin-bottom:14px}
+    #home .row{justify-content:center; margin-top:10px}
+    #home .col{gap:12px}
+
+    #gameover, #pause, #how{ top:50%; transform:translate(-50%, -50%); text-align:center; min-width:min(92vw, 520px) }
+
+    /* QA Card */
+    .card{ position:absolute; z-index:2; left:50%; top:50%; transform:translate(-50%,-50%);
+      background:var(--panel); border:1px solid var(--stroke); backdrop-filter: blur(var(--blur));
+      border-radius:20px; padding:18px 18px 14px; width:min(92vw, 560px);
+      box-shadow: 0 12px 40px rgba(0,0,0,.25); text-align:center; }
+    .expr{ font-size: clamp(28px, 6.2vw, 52px); font-weight:800; letter-spacing:.5px; margin:4px 0 10px }
+    .inline{ display:flex; gap:10px; justify-content:center; align-items:center; }
+    #answer{ width: 180px; padding:12px 14px; border-radius:14px; border:1px solid var(--stroke); background:rgba(255,255,255,.08); color:var(--fg); font-weight:800; font-size:24px; text-align:center; }
+    #answer:focus-visible{ outline:none; box-shadow: var(--ring); }
+    .kbd{padding:2px 6px; border-radius:6px; border:1px solid var(--stroke); background:rgba(255,255,255,.08); font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace}
+
+    /* Keypad */
+    .pad{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin-top:12px }
+    .pad .k{ padding:12px 0; border-radius:14px; border:1px solid var(--stroke); background:rgba(255,255,255,.08); font-weight:800; cursor:pointer; user-select:none }
+    .pad .k:active{ transform: translateY(1px) }
+
+    /* Tips bubble */
+    .tip{ position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+      background:var(--panel); border:1px solid var(--stroke); backdrop-filter: blur(var(--blur));
+      border-radius: 999px; padding:10px 14px; font-weight:600; color:var(--muted); z-index:2; }
+
+    /* How-to panel tweaks */
+    #how{ min-width:min(92vw, 560px) }
+    #how .muted{ max-height: 42vh; overflow:auto }
+
+    /* Accessibility */
+    .btn:focus-visible, .iconbtn:focus-visible, input:focus-visible, select:focus-visible{ outline:none; box-shadow: var(--ring); }
+    a{color:inherit}
+  </style>
+</head>
+<body data-theme="night">
+  <!-- Parallax -->
+  <div class="parallax">
+    <div class="layer one"></div>
+    <div class="layer two"></div>
+    <div class="layer three"></div>
+  </div>
+
+  <div id="wrap">
+    <canvas id="stage" aria-label="Rapid Math Bühne" role="img"></canvas>
+
+    <!-- Topbar -->
+    <div class="topbar hidden" id="topbar" aria-live="polite">
+      <div class="chip">Score: <span id="score">0</span></div>
+      <div class="chip">Best: <span id="best">0</span></div>
+      <div class="chip">⏱ <span id="time">00.0</span>s</div><button class="iconbtn" id="btnSettings" title="Einstellungen">⚙️</button>
+    </div>
+
+    <!-- Startscreen -->
+    <div class="panel center" id="home" aria-labelledby="title">
+      <h1 class="title" id="title">Rapid Math</h1>
+      <div class="subtitle muted">Beantworte so viele Aufgaben wie möglich, bevor die Zeit abläuft.</div>
+
+      <div class="row" style="justify-content:center;margin:14px 0 4px">
+        <button class="btn" id="btnPlay">▶️ Spielen</button>
+        <button class="btn ghost" id="btnHow">ℹ️ Anleitung</button>
+      </div>
+
+      <div class="row" style="justify-content:center">
+        <label class="switch" title="Sounds">
+          <span>🔊 Sound</span>
+          <input type="checkbox" id="toggleSound" checked>
+        </label>
+        <label class="switch" title="Tag-/Nacht-Design">
+          <span>🌓 Theme</span>
+          <input type="checkbox" id="toggleTheme">
+        </label>
+      </div>
+
+      <div class="col" style="margin-top:12px">
+        <div class="row" style="justify-content:center; gap:14px; align-items:center">
+          <span class="muted">Schwierigkeit</span>
+          <select id="difficulty" class="btn ghost" style="padding:10px 12px">
+            <option value="easy">Leicht</option>
+            <option value="normal" selected>Normal</option>
+            <option value="hard">Schwer</option>
+            <option value="extreme">Extrem</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- QA Card -->
+    <div class="card hidden" id="qa">
+      <div class="expr" id="expr">3 + 4 × 2 = ?</div>
+      <div class="inline">
+        <input id="answer" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Deine Antwort" />
+        <button class="btn" id="btnSubmit">⏎</button>
+      </div>
+      <div class="pad" id="pad">
+        <button class="k">7</button><button class="k">8</button><button class="k">9</button>
+        <button class="k">4</button><button class="k">5</button><button class="k">6</button>
+        <button class="k">1</button><button class="k">2</button><button class="k">3</button>
+        <button class="k">±</button><button class="k">0</button><button class="k">⌫</button>
+      </div>
+      <div class="muted" style="margin-top:8px">Tipp: <span class="kbd">Enter</span> = Prüfen</div>
+    </div>
+
+    <!-- Pause -->
+    <div class="panel hidden" id="pause">
+      <h2>Pause</h2>
+      <p class="muted">Drücke <span class="kbd">P</span> oder tippe Fortsetzen.</p>
+      <div class="row" style="justify-content:center;margin-top:10px">
+        <button class="btn" id="btnResume">Weiter</button>
+        <button class="btn ghost" id="btnRestartFromPause">Neu starten</button>
+      </div>
+    </div>
+
+    <!-- Game Over -->
+    <div class="panel hidden" id="gameover">
+      <h2>Ende</h2>
+      <p class="muted">Score: <b id="finalScore">0</b> · Best: <b id="finalBest">0</b></p>
+      <div class="row" style="justify-content:center;margin-top:10px">
+        <button class="btn" id="btnAgain">Nochmal</button>
+        <button class="btn ghost" id="btnShare">Teilen</button>
+        <button class="btn ghost" id="btnHome">Home</button>
+      </div>
+    </div>
+
+    <!-- Anleitung Panel -->
+    <div class="panel hidden" id="how" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+      <h2 id="howTitle">Anleitung</h2>
+      <div class="muted" style="text-align:left">
+        <ul style="margin:10px 0 0 18px; line-height:1.6">
+          <li>Beantworte die Aufgabe im Feld. <span class="kbd">Enter</span> prüft.</li>
+          <li>Richtige Antwort: +Zeit &amp; +Score. Falsch: −Zeit.</li>
+          <li><span class="kbd">P</span> = Pause, <span class="kbd">Esc</span> schließt Fenster/pausiert.</li>
+        </ul>
+        <hr style="border:none;border-top:1px solid var(--stroke); margin:12px 0">
+        <b>Schwierigkeitsgrade</b>
+        <div style="margin-top:6px">
+          <div>• <b>Leicht</b> – +/− bis 10, Start 45s, +5s/−2s.</div>
+          <div>• <b>Normal</b> – +/−/× bis 18, Start 40s, +4s/−3s.</div>
+          <div>• <b>Schwer</b> – +/−/×/÷ (ganzzahlig) bis 20, Start 32s, +3s/−5s.</div>
+          <div>• <b>Extrem</b> – +/−/×/÷ (ganzzahlig) bis 40, Start 28s, +2s/−7s.</div>
+        </div>
+      </div>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button class="btn" id="btnStartFromHow">Spielen</button>
+        <button class="btn ghost" id="btnCloseHow">Schließen</button>
+      </div>
+    </div>
+
+    <div class="tip" id="tip">Antwort tippen · <span class="kbd">Enter</span> = Prüfen · <span class="kbd">P</span> = Pause</div>
+  </div>
+
+  <script>
+    (()=>{"use strict";
+      // ---------- Shortcuts ----------
+      const $ = s=>document.querySelector(s);
+      const stage = $("#stage"), ctx = stage.getContext("2d");
+      const ui = {
+        topbar: $("#topbar"), score: $("#score"), best: $("#best"), time: $("#time"),
+        home: $("#home"), how: $("#how"), pause: $("#pause"), over: $("#gameover"), qa: $("#qa"),
+        btnPlay: $("#btnPlay"), btnHow: $("#btnHow"), btnCloseHow: $("#btnCloseHow"), btnStartFromHow: $("#btnStartFromHow"),
+        btnSettings: $("#btnSettings"), btnResume: $("#btnResume"), btnRestartFromPause: $("#btnRestartFromPause"),
+        btnAgain: $("#btnAgain"), btnShare: $("#btnShare"), btnHome: $("#btnHome"),
+        toggleSound: $("#toggleSound"), toggleTheme: $("#toggleTheme"), difficulty: $("#difficulty"),
+        expr: $("#expr"), answer: $("#answer"), btnSubmit: $("#btnSubmit"), pad: $("#pad"), tip: $("#tip"),
+        finalScore: $("#finalScore"), finalBest: $("#finalBest"),
+      };
+
+      // ---------- Storage & Settings ----------
+      const store = { get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch{ return d;}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}} };
+      let settings = store.get("rapid_settings", { sound:true, theme:"night", difficulty:"normal" });
+      ui.toggleSound.checked = !!settings.sound;
+      document.body.setAttribute("data-theme", settings.theme==="day"?"day":"night");
+      ui.toggleTheme.checked = settings.theme==="day";
+      ui.difficulty.value = settings.difficulty || "normal";
+
+      // ---------- Canvas DPR ----------
+      let DPR = Math.min(Math.max(window.devicePixelRatio||1,1), 2);
+      function resize(){
+        DPR = Math.min(Math.max(window.devicePixelRatio||1,1), 2);
+        const r = stage.getBoundingClientRect();
+        stage.width = Math.floor(r.width*DPR);
+        stage.height = Math.floor(r.height*DPR);
+      }
+      resize(); addEventListener("resize", resize);
+
+      // ---------- Audio ----------
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const audio = { ctx:null, enabled:!!settings.sound };
+      function ensureAudio(){ if(!audio.ctx){ try{ audio.ctx = new AudioCtx(); }catch{} } }
+      function beep({freq=600, dur=.08, type="sine", vol=.12}={}){
+        if(!audio.enabled || !audio.ctx) return; const t0=audio.ctx.currentTime;
+        const o=audio.ctx.createOscillator(); const g=audio.ctx.createGain();
+        o.type=type; o.frequency.value=freq; g.gain.setValueAtTime(0,t0);
+        g.gain.linearRampToValueAtTime(vol,t0+.01); g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+        o.connect(g).connect(audio.ctx.destination); o.start(); o.stop(t0+dur+.02);
+      }
+
+      // ---------- Game State ----------
+      const State={ MENU:0, PLAY:1, PAUSE:2, OVER:3 };
+      let state=State.MENU, score=0, best=store.get("rapid_best",0), timeLeft=30, streak=0;
+      ui.best.textContent = String(best);
+
+      const DIFF = {
+        easy:    { start:45, plus:true, minus:true, mult:false, div:false, max:10, addTime:5, subTime:2 },
+        normal:  { start:40, plus:true, minus:true, mult:true,  div:false, max:18, addTime:4, subTime:3 },
+        hard:    { start:32, plus:true, minus:true, mult:true,  div:true,  max:20, addTime:3, subTime:5 },
+        extreme: { start:28, plus:true, minus:true, mult:true,  div:true,  max:40, addTime:2, subTime:7 },
+      };
+      function P(){ return DIFF[settings.difficulty] || DIFF.normal; }
+
+      // ---------- Problem Gen ----------
+      function randint(a,b){ return (Math.random()*(b-a+1)|0)+a; }
+      function choose(arr){ return arr[(Math.random()*arr.length)|0]; }
+      function makeProblem(){
+        const p=P();
+        const ops = [ ...(p.plus?["+"]:[]), ...(p.minus?["-"]:[]), ...(p.mult?["×"]:[]), ...(p.div?["÷"]:[]) ];
+        const op = choose(ops);
+        let a,b,txt,ans;
+        if(op==="+"){
+          a=randint(0,p.max); b=randint(0,p.max); ans=a+b; txt=`${a} + ${b}`;
+        }else if(op==="-"){
+          a=randint(0,p.max); b=randint(0,p.max); ans=a-b; txt=`${a} − ${b}`;
+        }else if(op==="×"){
+          a=randint(0,p.max); b=randint(0,p.max); ans=a*b; txt=`${a} × ${b}`;
+        }else{ // division – force integer
+          b=randint(1,Math.max(2,p.max)); ans=randint(0,p.max); a=b*ans; txt=`${a} ÷ ${b}`;
+        }
+        return { txt, ans };
+      }
+
+      let cur = { txt:"", ans:0 };
+
+      // ---------- Particles ----------
+      const parts=[];
+      function burst(x,y,n=12, hue=[200,260]){
+        for(let i=0;i<n;i++){
+          parts.push({ x,y, vx:(Math.random()*220-110), vy:(-Math.random()*220-60), t:0, life:.6+Math.random()*.6, s:2+Math.random()*3, h: (hue[0]+Math.random()*(hue[1]-hue[0]))|0});
+        }
+      }
+      function updParts(dt){
+        for(const p of parts){ p.t+=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=800*dt; }
+        for(let i=parts.length-1;i>=0;i--) if(parts[i].t>parts[i].life) parts.splice(i,1);
+      }
+      function drawParts(){
+        for(const p of parts){ const a=1-p.t/p.life; ctx.globalAlpha=a; ctx.fillStyle=`hsl(${p.h},80%,${document.body.getAttribute('data-theme')==='day'?40:70}%)`; ctx.fillRect(p.x,p.y,p.s*DPR,p.s*DPR); ctx.globalAlpha=1; }
+      }
+
+      // ---------- Drawing ----------
+      const world={ time:0, w(){return stage.width}, h(){return stage.height}, themeNight(){return document.body.getAttribute('data-theme')!=='day'} };
+      function drawBg(){
+        const w=world.w(), h=world.h();
+        const g=ctx.createLinearGradient(0,0,0,h);
+        if(world.themeNight()){ g.addColorStop(0,"#0d1224"); g.addColorStop(1,"#1a2038"); }
+        else { g.addColorStop(0,"#bfe0ff"); g.addColorStop(1,"#f2f8ff"); }
+        ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+        // subtle lines
+        ctx.globalAlpha=.06; ctx.fillStyle="#000"; for(let x=-((world.time*120)%80); x<w; x+=80){ ctx.fillRect(x,h*0.9,40,2); } ctx.globalAlpha=1;
+      }
+
+      // ---------- Loop ----------
+      let last=performance.now();
+      function loop(now){
+        const dt=Math.min(.033,(now-last)/1000); last=now; world.time+=dt;
+        ctx.clearRect(0,0,world.w(),world.h()); drawBg(); updParts(dt); drawParts();
+        if(state===State.PLAY){ timeLeft=Math.max(0, timeLeft-dt); ui.time.textContent=timeLeft.toFixed(1); if(timeLeft<=0){ gameOver(); } }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+
+      // ---------- Flow ----------
+      function show(el){ el.classList.remove('hidden'); }
+      function hide(el){ el.classList.add('hidden'); }
+      function focusAnswer(){ ui.answer.focus(); ui.answer.select && ui.answer.select(); }
+      function refreshSettingsBtn(){ if(ui.btnSettings){ ui.btnSettings.classList.toggle('hidden', state===State.PLAY); } }
+
+      function goMenu(){ state=State.MENU; score=0; streak=0; timeLeft=P().start; ui.score.textContent='0'; ui.time.textContent=timeLeft.toFixed(1);
+        hide(ui.qa); hide(ui.pause); hide(ui.over); hide(ui.how); show(ui.home); ui.topbar.classList.add('hidden'); refreshSettingsBtn(); }
+      function start(){ state=State.PLAY; score=0; streak=0; timeLeft=P().start; ui.score.textContent='0'; ui.time.textContent=timeLeft.toFixed(1);
+        hide(ui.home); hide(ui.how); hide(ui.over); hide(ui.pause); gen(); show(ui.qa); ui.topbar.classList.remove('hidden'); refreshSettingsBtn(); focusAnswer(); }
+      function pause(){ if(state!==State.PLAY) return; state=State.PAUSE; show(ui.pause); refreshSettingsBtn(); }
+      function resume(){ if(state!==State.PAUSE) return; state=State.PLAY; hide(ui.pause); refreshSettingsBtn(); focusAnswer(); }
+      function gameOver(){ if(state!==State.PLAY) return; state=State.OVER; hide(ui.qa); show(ui.over); refreshSettingsBtn(); if(score>best){ best=score; store.set('rapid_best',best);} ui.finalScore.textContent=String(score); ui.finalBest.textContent=String(best); }
+
+      function gen(){ cur = makeProblem(); ui.expr.textContent = cur.txt + ' = ?'; ui.answer.value=''; }
+
+      function submit(){ const val = parseInt(ui.answer.value.replace(/\s+/g,''),10); if(Number.isNaN(val)) return shake(false);
+        if(val===cur.ans){
+          score++; streak++; ui.score.textContent=String(score); timeLeft = Math.min(P().start, timeLeft + P().addTime + (streak%3===0?1:0));
+          ui.qa.style.borderColor = 'rgba(64,217,139,.9)'; ui.qa.style.boxShadow='0 0 0 2px rgba(64,217,139,.4)';
+          beep({freq:900,type:'square',dur:.06,vol:.09});
+          const r=ui.qa.getBoundingClientRect(); const x=(r.left+r.right)/2*DPR, y=(r.top+r.top+40)/2*DPR; burst(x,y,14,[120,160]);
+          setTimeout(()=>{ ui.qa.style.borderColor='var(--stroke)'; ui.qa.style.boxShadow='0 12px 40px rgba(0,0,0,.25)'; },140);
+          gen();
+        }else{
+          streak=0; timeLeft=Math.max(0,timeLeft-P().subTime);
+          ui.qa.style.borderColor = 'rgba(255,113,113,.9)'; ui.qa.style.boxShadow='0 0 0 2px rgba(255,113,113,.4)';
+          beep({freq:220,type:'sawtooth',dur:.12,vol:.12});
+          const r=ui.qa.getBoundingClientRect(); const x=(r.left+r.right)/2*DPR, y=(r.bottom-20)*DPR; burst(x,y,10,[0,10]);
+          shake(true);
+          setTimeout(()=>{ ui.qa.style.borderColor='var(--stroke)'; ui.qa.style.boxShadow='0 12px 40px rgba(0,0,0,.25)'; },200);
+        }
+        ui.time.textContent = timeLeft.toFixed(1); focusAnswer(); if(timeLeft<=0) gameOver();
+      }
+
+      // Small screen shake via canvas translate (visual only)
+      let shakeT=0; function shake(bad){ shakeT = bad? 10:6; }
+
+      // override draw with shake
+      const _drawBg = drawBg; drawBg = function(){ if(shakeT>0){ ctx.save(); ctx.translate((Math.random()-.5)*shakeT, (Math.random()-.5)*shakeT); _drawBg(); ctx.restore(); shakeT*=.88; } else { _drawBg(); }}
+
+      // ---------- Input ----------
+      addEventListener('keydown', e=>{
+        if(e.code==='KeyP'){ if(state===State.PLAY) pause(); else if(state===State.PAUSE) resume(); }
+        if(e.code==='Escape'){
+          if(!ui.how.classList.contains('hidden')){ hide(ui.how); return; }
+          if(!ui.home.classList.contains('hidden')){ hide(ui.home); return; }
+          if(state===State.PLAY) pause();
+        }
+        if(e.code==='Enter'){ if(state===State.PLAY) submit(); }
+      });
+
+      ui.btnPlay.addEventListener('click', start);
+      ui.btnHow.addEventListener('click', ()=> show(ui.how));
+      ui.btnCloseHow.addEventListener('click', ()=> hide(ui.how));
+      ui.btnStartFromHow.addEventListener('click', ()=>{ hide(ui.how); start(); });
+      ui.btnSettings.addEventListener('click', ()=>{ ui.home.style.top='50%'; show(ui.home); });
+      ui.btnResume.addEventListener('click', resume);
+      ui.btnRestartFromPause.addEventListener('click', ()=>{ hide(ui.pause); start(); });
+      ui.btnAgain.addEventListener('click', ()=>{ hide(ui.over); start(); });
+      ui.btnShare.addEventListener('click', async ()=>{
+        const text = `Mein Rapid Math Score: ${score} (Best: ${best}) ➕➖✖️➗`;
+        try{ if(navigator.share){ await navigator.share({ text, title:'Rapid Math' }); } else { await navigator.clipboard.writeText(text); alert('Score in die Zwischenablage kopiert!'); } }catch{}
+      });
+      ui.btnHome.addEventListener('click', ()=>{ hide(ui.over); goMenu(); });
+
+      ui.btnSubmit.addEventListener('click', submit);
+      ui.pad.addEventListener('click', e=>{
+        const t=e.target.closest('.k'); if(!t) return; const k=t.textContent.trim(); if(k==='⌫'){ ui.answer.value = ui.answer.value.slice(0,-1); return; }
+        if(k==='±'){ if(ui.answer.value.startsWith('-')) ui.answer.value=ui.answer.value.slice(1); else ui.answer.value='-'+ui.answer.value; return; }
+        if(/^[0-9]$/.test(k)){ if(ui.answer.value.length<8) ui.answer.value += k; return; }
+      });
+
+      ui.toggleSound.addEventListener('change', ()=>{ settings.sound=ui.toggleSound.checked; audio.enabled=settings.sound; if(audio.enabled) ensureAudio(); persist(); });
+      ui.toggleTheme.addEventListener('change', ()=>{ const day=ui.toggleTheme.checked; settings.theme=day?'day':'night'; document.body.setAttribute('data-theme', settings.theme); persist(); });
+      ui.difficulty.addEventListener('change', ()=>{ settings.difficulty=ui.difficulty.value; persist(); });
+
+      function persist(){ store.set('rapid_settings', settings); }
+
+      // Focus behaviors
+      ui.answer.addEventListener('focus', ()=> ui.tip.classList.add('hidden'));
+      ui.answer.addEventListener('blur', ()=> ui.tip.classList.remove('hidden'));
+
+      // ---------- Self Tests (debug, non-intrusive) ----------
+      function assertEl(el, name){ if(!el){ throw new Error('Missing element: '+name); } }
+      function selfTests(){
+        try{
+          // Basic DOM existence
+          ['topbar','score','best','time','home','how','pause','over','qa','expr','answer','btnSubmit','pad','finalScore','finalBest'].forEach(k=>assertEl(ui[k], k));
+
+          // Division should always be integer
+          for(let i=0;i<30;i++){
+            const p = makeProblem();
+            if(p.txt.includes('÷')){
+              const parts = p.txt.split('÷');
+              const a = parseInt(parts[0],10);
+              const b = parseInt(parts[1],10);
+              if(!(Number.isFinite(a) && Number.isFinite(b) && b!==0 && a % b === 0)){
+                throw new Error('Division not integer: '+p.txt);
+              }
+            }
+          }
+
+          console.log('%c[Rapid Math] Self-tests passed','color:#40d98b; font-weight:700');
+        }catch(err){
+          console.error('[Rapid Math] Self-test failed:', err);
+        }
+      }
+      setTimeout(selfTests, 0);
+
+      // ---------- Start ----------
+      goMenu();
+      stage.setAttribute('tabindex','0');
+
+      // Wake audio on first user gesture
+      addEventListener('pointerdown', ensureAudio, { once:true });
+    })();
+  </script>
+</body>
+</html>

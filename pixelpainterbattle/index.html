@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Pixel Painter Battle</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --text: #333333;
+      --border: #cccccc;
+      --player1: #ff5252;
+      --player2: #4caf50;
+      --grid-bg: #f0f0f0;
+    }
+
+    .dark-mode {
+      --bg: #121212;
+      --text: #e0e0e0;
+      --border: #444444;
+      --grid-bg: #1e1e1e;
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      text-align: center;
+      margin: 0;
+      padding: 20px;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+    }
+
+    .theme {
+      font-style: italic;
+      margin: 10px 0;
+      font-size: 1.1em;
+    }
+
+    .mode-toggle {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: var(--border);
+      border: none;
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .game-container {
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 2px;
+      margin: 20px auto;
+      width: 200px;
+      aspect-ratio: 1;
+    }
+
+    .pixel {
+      background: var(--grid-bg);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+
+    .player1 { background-color: var(--player1) !important; }
+    .player2 { background-color: var(--player2) !important; }
+
+    .status {
+      margin: 15px 0;
+      font-weight: bold;
+      font-size: 1.2em;
+    }
+
+    .controls button {
+      margin: 5px;
+      padding: 10px 15px;
+      font-size: 1em;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: #2196f3;
+      color: white;
+    }
+
+    button.outline {
+      background: transparent;
+      border: 1px solid var(--border);
+    }
+
+    .result {
+      margin-top: 20px;
+      padding: 10px;
+      border-radius: 5px;
+      background: var(--grid-bg);
+    }
+
+    @media (max-width: 480px) {
+      .grid { width: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <button class="mode-toggle" id="modeToggle">🌙 Dark Mode</button>
+
+  <div class="game-container">
+    <h1>Pixel Painter Battle</h1>
+    <p class="theme" id="theme">Thema: <span id="currentTheme">Blume</span></p>
+    <p class="status" id="status">Spieler 1 ist dran (Rot)</p>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="controls">
+      <button id="resetBtn" class="primary">Neues Spiel</button>
+      <button id="endBtn" class="outline">Spiel beenden</button>
+    </div>
+
+    <div class="result" id="result" style="display:none;">
+      <p id="resultText"></p>
+      <button id="saveBtn" class="outline">Bild speichern</button>
+    </div>
+  </div>
+
+  <script>
+    // Themes
+    const themes = [
+      "Blume", "Haus", "Gesicht", "Sonne", "Baum",
+      "Auto", "Vogel", "Fisch", "Stern", "Herz"
+    ];
+
+    // DOM Elements
+    const grid = document.getElementById("grid");
+    const status = document.getElementById("status");
+    const themeDisplay = document.getElementById("currentTheme");
+    const resultDiv = document.getElementById("result");
+    const resultText = document.getElementById("resultText");
+    const resetBtn = document.getElementById("resetBtn");
+    const endBtn = document.getElementById("endBtn");
+    const saveBtn = document.getElementById("saveBtn");
+    const modeToggle = document.getElementById("modeToggle");
+
+    // Game state
+    let currentPlayer = 1;
+    let moves = 0;
+    const totalMoves = 50; // Max 50 Züge (10x10 = 100 Pixel, aber Spiel endet nach 50 Zügen)
+    let gameActive = true;
+    const pixels = [];
+
+    // Create grid
+    function createGrid() {
+      grid.innerHTML = "";
+      pixels.length = 0;
+      for (let i = 0; i < 100; i++) {
+        const pixel = document.createElement("div");
+        pixel.classList.add("pixel");
+        pixel.dataset.index = i;
+        pixel.addEventListener("click", handlePixelClick);
+        grid.appendChild(pixel);
+        pixels.push(pixel);
+      }
+    }
+
+    // Handle pixel click
+    function handlePixelClick(e) {
+      if (!gameActive) return;
+      const pixel = e.target;
+      if (pixel.classList.contains("player1") || pixel.classList.contains("player2")) return;
+
+      pixel.classList.add(`player${currentPlayer}`);
+
+      moves++;
+      if (moves >= totalMoves) {
+        endGame();
+      } else {
+        currentPlayer = currentPlayer === 1 ? 2 : 1;
+        updateStatus();
+      }
+    }
+
+    // Update status text
+    function updateStatus() {
+      const color = currentPlayer === 1 ? "Rot" : "Grün";
+      status.textContent = `Spieler ${currentPlayer} ist dran (${color})`;
+    }
+
+    // End game and show result
+    function endGame() {
+      gameActive = false;
+      status.textContent = "Spiel beendet!";
+      resultDiv.style.display = "block";
+
+      // Simulate AI evaluation (random winner or draw)
+      const rand = Math.random();
+      let winner;
+      if (rand < 0.4) winner = "Spieler 1 gewinnt!";
+      else if (rand < 0.8) winner = "Spieler 2 gewinnt!";
+      else winner = "Unentschieden! Beide haben tolle Kunst gemacht.";
+
+      resultText.innerHTML = `
+        <strong>Thema war:</strong> ${themeDisplay.textContent}<br>
+        <strong>Ergebnis:</strong> ${winner}<br>
+        Danke fürs Spielen! 🎨
+      `;
+    }
+
+    // Reset game
+    function resetGame() {
+      currentPlayer = 1;
+      moves = 0;
+      gameActive = true;
+      resultDiv.style.display = "none";
+      createGrid();
+      updateStatus();
+      themeDisplay.textContent = themes[Math.floor(Math.random() * themes.length)];
+    }
+
+    // Save canvas as PNG (via HTML2Canvas-like method using canvas)
+    function saveImage() {
+      // Create canvas
+      const canvas = document.createElement("canvas");
+      canvas.width = 200;
+      canvas.height = 200;
+      const ctx = canvas.getContext("2d");
+
+      // Scale: each pixel = 20x20 px
+      const pixelSize = 20;
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--grid-bg').trim();
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      pixels.forEach((p, i) => {
+        const row = Math.floor(i / 10);
+        const col = i % 10;
+        const x = col * pixelSize;
+        const y = row * pixelSize;
+
+        if (p.classList.contains("player1")) {
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--player1').trim();
+        } else if (p.classList.contains("player2")) {
+          ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--player2').trim();
+        } else {
+          return;
+        }
+        ctx.fillRect(x, y, pixelSize, pixelSize);
+      });
+
+      // Draw grid lines
+      ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--border').trim();
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 10; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * pixelSize, 0);
+        ctx.lineTo(i * pixelSize, 200);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, i * pixelSize);
+        ctx.lineTo(200, i * pixelSize);
+        ctx.stroke();
+      }
+
+      // Trigger download
+      const link = document.createElement("a");
+      link.download = `pixel-battle-${Date.now()}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    // Dark mode toggle
+    modeToggle.addEventListener("click", () => {
+      document.body.classList.toggle("dark-mode");
+      modeToggle.textContent = document.body.classList.contains("dark-mode")
+        ? "☀️ Light Mode"
+        : "🌙 Dark Mode";
+    });
+
+    // Event listeners
+    resetBtn.addEventListener("click", resetGame);
+    endBtn.addEventListener("click", endGame);
+    saveBtn.addEventListener("click", saveImage);
+
+    // Init
+    createGrid();
+    updateStatus();
+    themeDisplay.textContent = themes[Math.floor(Math.random() * themes.length)];
+  </script>
+</body>
+</html>

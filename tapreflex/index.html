@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tap Reflex</title> <!-- Ersetze bei Bedarf durch anderen Spieltitel -->
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #1a1a1a, #333);
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    #game-container {
+      width: 100%;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.3s;
+      box-shadow: inset 0 0 50px rgba(0,0,0,0.5);
+      animation: fadeIn 1s ease-in;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .ready {
+      background: #555;
+    }
+    .wait {
+      background: #b30000;
+    }
+    .go {
+      background: #00cc66;
+    }
+    #inner {
+      z-index: 1;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 2rem;
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0,0,0,0.6);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      max-width: 500px;
+      animation: slideUp 1s ease-in-out;
+    }
+    @keyframes slideUp {
+      0% { transform: translateY(30px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    #message {
+      font-size: 2.8rem;
+      margin-bottom: 1rem;
+      padding: 1rem;
+      border-radius: 15px;
+      background: rgba(0, 0, 0, 0.2);
+      box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.1);
+      animation: popIn 0.8s ease-in-out;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    #start-btn {
+      padding: 1rem 2rem;
+      font-size: 1.3rem;
+      margin-top: 20px;
+      cursor: pointer;
+      background: linear-gradient(to right, #00bfff, #1e90ff);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+      transition: transform 0.3s ease, background 0.3s ease;
+      animation: pulseBtn 1.5s infinite;
+    }
+    @keyframes pulseBtn {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+    #start-btn:hover {
+      transform: scale(1.1);
+      background: linear-gradient(to right, #1e90ff, #00bfff);
+    }
+    table {
+      margin-top: 30px;
+      border-collapse: collapse;
+      width: 100%;
+      max-width: 500px;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 0 10px rgba(255,255,255,0.1);
+      animation: fadeIn 1s ease;
+    }
+    th, td {
+      border: 1px solid #666;
+      padding: 12px;
+    }
+    th {
+      background: #1e1e1e;
+    }
+    td {
+      background: #2a2a2a;
+    }
+    .highlight {
+      animation: pulse 1s ease-in-out;
+      background-color: #00cc66 !important;
+      color: white;
+      font-weight: bold;
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.05); opacity: 0.8; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container" class="ready">
+    <div id="inner">
+      <div id="message">Bereit?</div>
+      <button id="start-btn">Start</button>
+      <div id="result-table" style="display:none">
+        <h3>Bewertung deiner Zeit:</h3>
+        <table id="score-table">
+          <thead>
+            <tr>
+              <th>Reaktionszeit</th>
+              <th>Bewertung</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr id="row1"><td>&lt; 150 ms</td><td>Blitzschnell ⚡</td></tr>
+            <tr id="row2"><td>150–250 ms</td><td>Sehr gut ✅</td></tr>
+            <tr id="row3"><td>251–350 ms</td><td>Gut 🙂</td></tr>
+            <tr id="row4"><td>351–500 ms</td><td>Mittel 😐</td></tr>
+            <tr id="row5"><td>&gt; 500 ms</td><td>Langsam 🐢</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const gameContainer = document.getElementById('game-container');
+    const message = document.getElementById('message');
+    const startBtn = document.getElementById('start-btn');
+    const resultTable = document.getElementById('result-table');
+    const scoreTableRows = [
+      document.getElementById('row1'),
+      document.getElementById('row2'),
+      document.getElementById('row3'),
+      document.getElementById('row4'),
+      document.getElementById('row5')
+    ];
+
+    let gameActive = false;
+    let waiting = false;
+    let startTime;
+    let timeoutID;
+
+    startBtn.addEventListener('click', startGame);
+
+    function startGame() {
+      startBtn.style.display = 'none';
+      resultTable.style.display = 'none';
+      clearHighlights();
+      message.textContent = 'Warte auf Grün...';
+      gameContainer.className = 'wait';
+      waiting = true;
+      gameActive = true;
+
+      const delay = Math.floor(Math.random() * 4000) + 1000;
+
+      timeoutID = setTimeout(() => {
+        gameContainer.className = 'go';
+        message.textContent = 'JETZT!';
+        startTime = Date.now();
+        waiting = false;
+      }, delay);
+    }
+
+    function clearHighlights() {
+      scoreTableRows.forEach(row => row.classList.remove('highlight'));
+    }
+
+    function highlightRow(ms) {
+      if (ms < 150) scoreTableRows[0].classList.add('highlight');
+      else if (ms < 251) scoreTableRows[1].classList.add('highlight');
+      else if (ms < 351) scoreTableRows[2].classList.add('highlight');
+      else if (ms < 501) scoreTableRows[3].classList.add('highlight');
+      else scoreTableRows[4].classList.add('highlight');
+    }
+
+    gameContainer.addEventListener('click', (e) => {
+      if (!gameActive) return;
+      if (e.target.id === 'start-btn') return;
+
+      if (waiting) {
+        clearTimeout(timeoutID);
+        message.textContent = 'Zu früh! Versuch es nochmal.';
+        gameContainer.className = 'ready';
+        startBtn.style.display = 'inline-block';
+        gameActive = false;
+        waiting = false;
+      } else if (gameContainer.classList.contains('go')) {
+        const reactionTime = Date.now() - startTime;
+        message.textContent = `Deine Reaktionszeit: ${reactionTime} ms`;
+        gameContainer.className = 'ready';
+        startBtn.style.display = 'inline-block';
+        resultTable.style.display = 'block';
+        highlightRow(reactionTime);
+        gameActive = false;
+      }
+    });
+  </script>
+</body>
+</html>
